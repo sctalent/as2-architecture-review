@@ -1,0 +1,2869 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AS2 Construction Robot — Architecture Review: Workflow, Issues, Solutions</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #edf2f2;
+  --paper: #fff;
+  --paper-soft: #f5f8f8;
+  --ink: #132d35;
+  --muted: #465e65;
+  --line: #c9d8db;
+  --strong-line: #819ba1;
+  --accent: #00685f;
+  --accent-tint: #e2f4ee;
+  --blue: #16598c;
+  --blue-tint: #e8f2fc;
+  --amber: #7a4700;
+  --amber-tint: #fff0cd;
+  --red: #982c38;
+  --red-tint: #fce8e8;
+  --grey: #4a5967;
+  --grey-tint: #e9eef1;
+  --hero: #102d35;
+  --hero-ink: #f4fcfb;
+  --hero-muted: #bdd9d9;
+  --ring-zone: #28665f;
+  --ring-align: #78baaa;
+  --ring-loc: #acd9ce;
+  --ring-stop: #e0f0eb;
+  --ring-edge: #3b756d;
+  --shadow: 0 2px 6px #102d3508;
+  --radius: 16px;
+  font: 16px/1.53 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #101b20;
+  --paper: #18272e;
+  --paper-soft: #1d3139;
+  --ink: #e7f3f5;
+  --muted: #b7cbd0;
+  --line: #3b555e;
+  --strong-line: #8ca8ad;
+  --accent: #84e2cf;
+  --accent-tint: #173e39;
+  --blue: #add7ff;
+  --blue-tint: #233d56;
+  --amber: #ffda92;
+  --amber-tint: #473617;
+  --red: #ffb1b9;
+  --red-tint: #4d2931;
+  --grey: #c6d3db;
+  --grey-tint: #303e48;
+  --ring-zone: #337c70;
+  --ring-align: #418d7e;
+  --ring-loc: #285d56;
+  --ring-stop: #264641;
+  --ring-edge: #86c3b6;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-padding-top: 5rem; }
+body { margin: 0; background: var(--bg); color: var(--ink); }
+[hidden] { display: none !important; }
+button, select, input { font: inherit; }
+button, select { color: inherit; }
+button, summary, select, input[type="checkbox"] { cursor: pointer; }
+a { color: var(--accent); text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+.skip { position: absolute; z-index: 4; left: 1rem; top: .65rem; padding: .5rem .85rem; background: var(--paper); transform: translateY(-160%); }
+.skip:focus { transform: none; }
+.wrap { width: min(1190px, calc(100% - 64px)); margin-inline: auto; }
+.hero {
+  background-color: var(--hero);
+  background-image: linear-gradient(90deg, #102d3500 58%, #18534d80),
+    linear-gradient(#98e3d213 1px, transparent 1px), linear-gradient(90deg, #98e3d213 1px, transparent 1px);
+  background-size: auto, 32px 32px, 32px 32px;
+  border-top: 5px solid #61c2ad;
+  color: var(--hero-ink);
+}
+.hero-inner { padding-block: 27px 32px; }
+.hero-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.kicker, .eyebrow {
+  margin: 0;
+  font-size: .75rem;
+  font-weight: 780;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.kicker { color: #a4e7d8; }
+.theme {
+  display: inline-flex; gap: .45rem; align-items: center; white-space: nowrap;
+  padding: .45rem .7rem; font-size: .8rem; font-weight: 660;
+  border: 1px solid #8cb4b8; border-radius: 8px; background: #102d35; color: #f4fcfb;
+}
+.theme::before { content: ''; width: .75em; height: .75em; border: 1px solid currentColor; border-radius: 50%; background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.theme:focus-visible { outline-color: #9de5d8; }
+h1, h2, h3, p, figure { margin: 0; }
+h1 { margin-top: .9rem; max-width: 20ch; font-size: clamp(2.05rem, 5vw, 3.75rem); line-height: 1.06; letter-spacing: -.048em; text-wrap: balance; }
+.hero p:not(.kicker) { max-width: 72ch; margin-top: .8rem; color: var(--hero-muted); font-size: .98rem; }
+.view-nav { position: sticky; top: 0; z-index: 2; background: var(--paper); border-bottom: 1px solid var(--line); }
+.tablist { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: 41rem; }
+.tab {
+  border: 0; border-bottom: 3px solid transparent; background: transparent; padding: .9rem .5rem .75rem;
+  font-weight: 730; color: var(--muted);
+}
+.tab:not([aria-selected="true"]):hover { background: var(--paper-soft); color: var(--ink); }
+.tab[aria-selected="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-tint); }
+.tab:focus-visible { outline-offset: -5px; }
+.legend { display: flex; flex-wrap: wrap; gap: .45rem 1rem; align-items: center; margin: 1rem 0 1.1rem; font-size: .8rem; color: var(--muted); }
+.legend strong { color: var(--ink); }
+.legend-item { display: inline-flex; gap: .35rem; align-items: baseline; }
+.chip {
+  display: inline-block; padding: .08rem .43rem; border-radius: 5px; white-space: nowrap;
+  color: var(--tone-ink, var(--grey)); background: var(--tone-bg, var(--grey-tint));
+  font-size: .76rem; font-weight: 760; line-height: 1.46;
+}
+.accent, .fix, .ok, .clear { --tone-ink: var(--accent); --tone-bg: var(--accent-tint); }
+.spec, .medium { --tone-ink: var(--blue); --tone-bg: var(--blue-tint); }
+.open, .degraded, .high, .uncertain { --tone-ink: var(--amber); --tone-bg: var(--amber-tint); }
+.untrusted, .critical, .broken { --tone-ink: var(--red); --tone-bg: var(--red-tint); }
+.lost, .neutral { --tone-ink: var(--grey); --tone-bg: var(--grey-tint); }
+.panel { padding-bottom: 1rem; }
+.panel-heading { margin: 0 0 1.15rem; }
+.panel-heading h2 { font-size: clamp(1.9rem, 4vw, 2.7rem); line-height: 1.13; letter-spacing: -.04em; }
+.panel-heading p { max-width: 78ch; color: var(--muted); margin-top: .45rem; }
+.section-links { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .8rem; }
+.section-links a { padding: .2rem .55rem; background: var(--paper); border: 1px solid var(--line); border-radius: 5px; font-size: .78rem; font-weight: 680; text-decoration: none; }
+.section-links a:hover { background: var(--accent-tint); }
+.module {
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: clamp(14px, 2.25vw, 28px); margin-bottom: 1rem; min-width: 0;
+}
+.module h3 { font-size: clamp(1.13rem, 2.15vw, 1.48rem); line-height: 1.25; letter-spacing: -.022em; }
+.module h4 { margin: 0; font-size: 1rem; line-height: 1.35; }
+.module > .intro, figcaption, .note { color: var(--muted); font-size: .9rem; }
+.module > .intro { margin-top: .35rem; }
+.module > :not(h3):not(.intro) { margin-top: .85rem; }
+.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.card { border: 1px solid var(--line); background: var(--paper-soft); border-radius: 10px; padding: .85rem 1rem; min-width: 0; }
+.hardware .card { height: 100%; }
+.hardware .card:first-child { border-top: 3px solid var(--accent); }
+.hardware .card:last-child { border-top: 3px solid var(--strong-line); }
+.eyebrow { color: var(--accent); margin-bottom: .28rem; }
+dl { margin: .55rem 0 0; }
+dt { font-weight: 740; }
+dd { margin: .15rem 0 .45rem; }
+dd:last-child { margin-bottom: 0; }
+.hardware dl, .team dl { font-size: .9rem; }
+.hardware dd, .team dd { color: var(--muted); }
+.rail { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .7rem .8rem; border-radius: 8px; background: var(--accent-tint); color: var(--accent); font-size: .89rem; }
+.rail b { background: var(--paper); border: 1px solid var(--line); border-radius: 5px; padding: .25rem .4rem; }
+.rail .rail-label { flex-basis: 100%; font-size: .78rem; font-weight: 760; }
+.diagram-surface { border: 1px solid var(--line); border-radius: 11px; background: var(--paper-soft); padding: .45rem; }
+svg { display: block; width: 100%; height: auto; overflow: hidden; }
+.diagram-mobile { display: none; }
+.graph .connector { fill: none; stroke: var(--strong-line); stroke-width: 2; stroke-linejoin: round; }
+.graph .arrowhead { fill: var(--strong-line); }
+.graph .node-box { fill: var(--paper); stroke: var(--strong-line); stroke-width: 1.15; }
+.graph .node-accent { fill: var(--accent-tint); stroke: var(--accent); }
+.graph .node-open { fill: var(--amber-tint); stroke: var(--amber); }
+.graph .node-broken { fill: var(--red-tint); stroke: var(--red); }
+.graph text { fill: var(--ink); }
+.graph .node-title { font-weight: 750; font-size: 16px; }
+.graph .node-detail { fill: var(--muted); font-size: 13px; }
+.graph .edge-label { fill: var(--muted); font-weight: 650; font-size: 12px; }
+.diagram-mobile .node-title { font-size: 14px; }
+.diagram-mobile .node-detail { font-size: 12px; }
+figcaption { margin-top: .55rem; }
+.stack { list-style: none; padding: 0; margin-bottom: 0; display: grid; gap: .35rem; }
+.stack li { display: grid; grid-template-columns: max-content 1fr; gap: .65rem; align-items: start; padding: .55rem .65rem; border: 1px solid var(--line); border-left: 4px solid var(--tone-ink, var(--strong-line)); border-radius: 7px; background: var(--tone-bg, var(--paper-soft)); }
+.stack p { font-size: .88rem; margin-top: .12rem; }
+.stack strong { font-size: .94rem; }
+.phase-nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .4rem; }
+.phase-tab { position: relative; display: flex; gap: .35rem; align-items: center; text-align: left; min-height: 3.25rem; padding: .4rem .5rem; border: 1px solid var(--line); border-radius: 7px; background: var(--paper-soft); line-height: 1.23; font-size: .78rem; font-weight: 650; }
+.phase-tab:not([aria-selected="true"]):hover { border-color: var(--accent); }
+.phase-tab[aria-selected="true"] { background: var(--accent-tint); border-color: var(--accent); color: var(--accent); }
+.phase-number { flex: 0 0 auto; display: grid; place-items: center; min-width: 1.52rem; min-height: 1.52rem; border-radius: 50%; background: var(--paper); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.phase { padding: .8rem; border-top: 1px solid var(--line); }
+.phase h5 { margin: .9rem 0 .5rem; font-size: .97rem; }
+.prose > :first-child { margin-top: 0; }
+.prose p { margin: .5rem 0; }
+.prose ul, .prose ol { margin: .45rem 0; padding-left: 1.35em; }
+.prose li { margin: .23rem 0; }
+.prose table { margin-block: .5rem; }
+code { padding: .05em .18em; border-radius: 3px; background: var(--paper-soft); font-size: .88em; overflow-wrap: anywhere; }
+.state-evaluator { background: var(--paper-soft); border: 1px solid var(--line); border-radius: 8px; padding: .65rem .8rem; text-align: center; }
+.state-evaluator p { color: var(--muted); font-size: .86rem; }
+.state-bus { height: 33px; width: 100%; }
+.state-bus path { fill: none; stroke: var(--strong-line); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.state-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .55rem; }
+.state, .cell-state { border: 1px solid var(--line); border-top: 4px solid var(--tone-ink); border-radius: 9px; background: var(--tone-bg); padding: .7rem; }
+.state dl, .cell-state p { font-size: .88rem; }
+.state h4, .cell-state h4 { color: var(--tone-ink); }
+.state dt { font-size: .76rem; }
+.table-box { border: 1px solid var(--line); border-radius: 9px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: .88rem; }
+caption { text-align: left; padding: .45rem .62rem; font-weight: 760; }
+th, td { padding: .5rem .65rem; vertical-align: top; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+thead th { background: var(--paper-soft); font-weight: 760; color: var(--muted); }
+tbody th { font-weight: 730; }
+tbody tr:last-child > * { border-bottom: 0; }
+.ladder { list-style: none; margin-bottom: 0; padding: 0; display: grid; gap: .35rem; }
+.ladder li { padding: .52rem .7rem; border-radius: 0 7px 7px 0; background: var(--tone-bg); border-left: 4px solid var(--tone-ink); font-size: .87rem; }
+.ladder li strong { display: block; color: var(--tone-ink); }
+.filters { display: flex; align-items: end; gap: .6rem; flex-wrap: wrap; margin-bottom: .55rem; }
+.filters label { display: grid; gap: .24rem; font-size: .84rem; font-weight: 740; min-width: 0; }
+.filters select { border: 1px solid var(--strong-line); background: var(--paper); border-radius: 6px; min-height: 2.4rem; max-width: 100%; padding: .35rem .5rem; font-size: .9rem; }
+.filter-count { margin: .4rem 0; color: var(--muted); font-size: .86rem; }
+.entry { border: 1px solid var(--line); border-radius: 9px; background: var(--paper-soft); min-width: 0; }
+.entry summary { padding: .7rem .75rem; border-radius: 8px; color: var(--ink); }
+.entry summary::marker { color: var(--accent); }
+.entry summary:hover { background: var(--accent-tint); }
+.entry-title { font-weight: 750; }
+.entry-id { font-size: .78rem; font-weight: 800; letter-spacing: .035em; color: var(--accent); white-space: nowrap; }
+.entry-meta { display: flex; flex-wrap: wrap; gap: .26rem .4rem; margin: .36rem 0 0 1rem; color: var(--muted); font-size: .77rem; }
+.entry-body { border-top: 1px solid var(--line); background: var(--paper); padding: .65rem .75rem; border-radius: 0 0 8px 8px; font-size: .88rem; }
+.entry-body > :first-child { margin-top: 0; }
+.entry-body dl > div + div { border-top: 1px solid var(--line); margin-top: .55rem; padding-top: .5rem; }
+.entry-body dd { color: var(--muted); }
+.entry-list { align-items: start; }
+.heat tbody td, .heat thead th:not(:first-child) { text-align: center; }
+.heat .populated { background: var(--tone-bg); color: var(--tone-ink); font-weight: 800; }
+.heat .empty { color: var(--muted); }
+.risk-list { padding: 0; margin-bottom: 0; display: grid; gap: .45rem; list-style: none; }
+.risk-list li { position: relative; display: grid; grid-template-columns: 2rem 1fr; align-items: start; gap: .7rem; border: 1px solid var(--line); background: var(--paper-soft); border-radius: 9px; padding: .58rem .75rem; }
+.risk-list li:first-child { border-color: var(--red); background: var(--red-tint); }
+.rank { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 7px; background: var(--paper); border: 1px solid var(--line); color: var(--accent); font-size: 1.05rem; font-weight: 800; }
+.risk-list p { font-size: .87rem; color: var(--muted); margin-top: .1rem; }
+.principles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; list-style: none; padding: 0; margin-bottom: 0; }
+.principles li { background: var(--accent-tint); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 8px; padding: .65rem .75rem; font-size: .87rem; }
+.principles strong { display: block; color: var(--accent); margin-bottom: .2rem; }
+.margin-layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; gap: .85rem; }
+.margin-layout .table-box { margin-top: .65rem; }
+.formula { display: inline-block; padding: .28rem .53rem; border-radius: 6px; background: var(--accent-tint); color: var(--accent); font-weight: 740; }
+.offsets { display: grid; gap: .44rem; margin: 0; }
+.offsets div { display: grid; grid-template-columns: 1rem 1fr; gap: .08rem .42rem; }
+.offsets div::before { content: ''; grid-row: span 2; width: .8rem; height: .8rem; margin-top: .28rem; background: var(--ring); border: 1px solid var(--ring-edge); border-radius: 3px; }
+.offsets dd { color: var(--muted); font-size: .86rem; }
+.zone { --ring: var(--ring-zone); }
+.align { --ring: var(--ring-align); }
+.local { --ring: var(--ring-loc); }
+.stop { --ring: var(--ring-stop); }
+.margin-svg polygon { stroke: var(--ring-edge); stroke-width: 1.2; }
+.margin-svg .zone { fill: var(--ring-zone); }
+.margin-svg .align { fill: var(--ring-align); }
+.margin-svg .local { fill: var(--ring-loc); }
+.margin-svg .stop { fill: var(--ring-stop); }
+.margin-svg text { fill: var(--ink); font-weight: 750; font-size: 15px; }
+.margin-svg .zone-label { fill: #fff; }
+.margin-svg .footprint { fill: var(--paper); stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 3; }
+.margin-svg .body { fill: var(--accent-tint); stroke: var(--accent); stroke-width: 2; }
+.margin-svg .leg { stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+.cell-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .55rem; }
+.cell-state svg { height: 74px; margin: .2rem 0 .35rem; }
+.cell-state p + p { margin-top: .35rem; }
+.cell-state .floor { fill: none; stroke: var(--strong-line); stroke-width: 3; stroke-linecap: round; }
+.cell-state .scan { fill: none; stroke: var(--tone-ink); stroke-width: 2; }
+.cell-state .surface { fill: var(--tone-ink); }
+.effort { display: grid; gap: .3rem; }
+.effort-row { display: grid; grid-template-columns: 4.3rem minmax(0, 1fr) minmax(5.1rem, 7.4rem); gap: .5rem; align-items: center; font-size: .83rem; }
+.effort-name { font-weight: 780; }
+.effort-value { color: var(--muted); line-height: 1.2; }
+.effort-track { height: .7rem; position: relative; border: 1px solid var(--line); border-radius: 4px; background: repeating-linear-gradient(to right, var(--paper-soft), var(--paper-soft) calc(20% - 1px), var(--line) calc(20% - 1px), var(--line) 20%); }
+.range, .point { position: absolute; top: -1px; bottom: -1px; background: var(--accent); border-radius: 3px; }
+.range { left: var(--from); width: calc(var(--to) - var(--from)); }
+.point { left: var(--from); width: 4px; transform: translateX(-50%); }
+.effort-scale { display: flex; justify-content: space-between; font-size: .71rem; color: var(--muted); }
+.effort-scale span:first-child { margin-left: -.18rem; }
+.effort-scale span:last-child { margin-right: -.2rem; }
+.totals { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; background: var(--accent-tint); border: 1px solid var(--line); border-radius: 9px; padding: .65rem .85rem; color: var(--accent); }
+.totals b { font-size: 1.45rem; font-variant-numeric: tabular-nums; }
+.totals span { font-size: .87rem; }
+.team { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.team .chip { margin-top: .4rem; white-space: normal; }
+.gantt { display: grid; gap: .5rem; }
+.gantt-head, .gantt-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.1fr); gap: .7rem; align-items: center; }
+.gantt-head { font-size: .77rem; font-weight: 750; color: var(--muted); }
+.months, .gantt-track { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.months { text-align: center; }
+.gantt-row { padding: .55rem .6rem; border: 1px solid var(--line); border-radius: 7px; font-size: .87rem; }
+.gantt-head { padding-inline: .6rem; }
+.gantt-track { position: relative; grid-template-rows: 1.4rem; border: 1px solid var(--line); border-radius: 4px; background: repeating-linear-gradient(to right, var(--paper-soft), var(--paper-soft) calc(100% / 6 - 1px), var(--line) calc(100% / 6 - 1px), var(--line) calc(100% / 6)); }
+.gantt-bar { grid-column: var(--start) / var(--end); align-self: stretch; margin: 2px; min-width: 0; border-radius: 3px; text-align: center; background: var(--accent-tint); border: 1px solid var(--accent); color: var(--accent); font-weight: 800; font-size: .72rem; line-height: 1.2rem; }
+.done { color: var(--muted); }
+.done-label { display: none; }
+.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+.checks fieldset { margin: 0; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: .35rem .65rem .55rem; }
+.checks legend { padding-inline: .3rem; font-size: .94rem; font-weight: 760; }
+.check-item { display: flex; align-items: flex-start; gap: .5rem; min-height: 2rem; padding: .25rem .16rem; font-size: .88rem; cursor: pointer; }
+.check-item input { flex: 0 0 auto; margin: .17rem 0 0; width: 1.05rem; height: 1.05rem; accent-color: var(--accent); }
+.check-item:has(input:checked) { color: var(--accent); }
+footer { border-top: 1px solid var(--line); padding-block: 1rem 1.4rem; font-size: .86rem; color: var(--muted); }
+@media (max-width: 860px) {
+  .wrap { width: calc(100% - 36px); }
+  .phase-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .split { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+@media (max-width: 660px) {
+  html { scroll-padding-top: 4rem; }
+  .wrap { width: calc(100% - 24px); }
+  .hero-inner { padding-block: 17px 22px; }
+  .kicker { font-size: .66rem; }
+  h1 { margin-top: .7rem; }
+  .hero p:not(.kicker) { font-size: .9rem; }
+  .tab { font-size: .85rem; padding: .68rem .15rem .55rem; min-height: 2.75rem; }
+  .legend { margin-block: .8rem .9rem; gap: .35rem .65rem; }
+  .cards, .checks, .margin-layout, .cell-grid { grid-template-columns: minmax(0, 1fr); }
+  .principles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .diagram-desktop { display: none; }
+  .diagram-mobile { display: block; max-width: 390px; margin-inline: auto; }
+  .phase-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .phase-tab { min-height: 2.75rem; }
+  .phase { padding-inline: 0; }
+  .state-bus { display: none; }
+  .state-grid { grid-template-columns: 1fr; gap: .4rem; padding-left: .85rem; margin-top: .5rem; border-left: 2px solid var(--strong-line); }
+  .state { position: relative; }
+  .state::before { content: '›'; color: var(--muted); position: absolute; left: -.7rem; top: .38rem; font-weight: 820; }
+  th, td { padding: .4rem .38rem; font-size: .8rem; }
+  td .chip { white-space: normal; }
+  .gantt-head { display: block; }
+  .gantt-head > span { display: none; }
+  .gantt-row { grid-template-columns: minmax(0, 1fr); gap: .33rem; }
+  .done-label { display: inline; }
+}
+@media print {
+  :root[data-theme], :root { color-scheme: light; --bg: #fff; --paper: #fff; --paper-soft: #f6f7f7; --ink: #142a32; --muted: #3e5257; --line: #abb9bc; --strong-line: #657f87; --accent: #00685f; --accent-tint: #e2f4ee; --blue: #16598c; --blue-tint: #e8f2fc; --amber: #7a4700; --amber-tint: #fff0cd; --red: #982c38; --red-tint: #fce8e8; --grey: #4a5967; --grey-tint: #e9eef1; --ring-zone: #28665f; --ring-align: #78baaa; --ring-loc: #acd9ce; --ring-stop: #e0f0eb; --ring-edge: #3b756d; font-size: 11px; }
+  * { print-color-adjust: exact; }
+  .wrap { width: 100%; }
+  .hero { border-top-width: 2px; background: none; color: var(--ink); }
+  .hero-inner { padding: .5rem 0; }
+  .hero p:not(.kicker), .kicker { color: var(--muted); }
+  h1 { max-width: none; font-size: 2.25rem; }
+  .view-nav, .theme, .section-links, .filters, .phase-nav, .skip, .filter-count { display: none !important; }
+  .panel[hidden], .phase[hidden], .issue[hidden] { display: block !important; }
+  .panel + .panel { break-before: page; }
+  .module { box-shadow: none; padding: .6rem; margin-bottom: .55rem; overflow: visible; }
+  .module h3, .module h4, .phase h4, thead, summary { break-after: avoid; }
+  .card, tr, figure, .risk-list li, .effort-row, .gantt-row, .checks fieldset { break-inside: avoid; }
+  .diagram-desktop { display: block; }
+  .diagram-mobile { display: none; }
+  .entry-list { display: block; }
+  .entry + .entry { margin-top: .35rem; }
+  .table-box { overflow: visible; }
+  footer { padding-block: .6rem; }
+}
+.phase-branches { padding: .7rem .8rem; border-radius: 8px; background: var(--paper-soft); border: 1px solid var(--line); }
+.phase-branches ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem .85rem; list-style: none; margin: .4rem 0 0; padding: 0; }
+.phase-branches li { font-size: .82rem; }
+.phase-branches li span { color: var(--accent); }
+@media (max-width: 860px) and (min-width: 661px) {
+  .diagram-desktop { display: none; }
+  .diagram-mobile { display: block; max-width: 400px; margin-inline: auto; }
+}
+@media (max-width: 660px) {
+  .phase-branches ul { grid-template-columns: minmax(0, 1fr); }
+}
+@media print {
+  .diagram-desktop { display: block; }
+  .diagram-mobile { display: none; }
+}
+
+</style>
+</head>
+<body>
+<a class="skip" href="#review">Skip to review</a>
+<header class="hero">
+  <div class="wrap hero-inner">
+    <div class="hero-head">
+      <p class="kicker">Unitree AS2 · Construction-site patrol</p>
+      <button class="theme" id="theme" type="button" aria-pressed="false">Dark mode</button>
+    </div>
+    <h1>AS2 Construction Robot — Architecture Review: Workflow, Issues, Solutions</h1>
+    <p>Scheduled patrols detect hazards and place pins on the construction drawing for site-team review. The robot must keep working offline.</p>
+  </div>
+</header>
+<nav class="view-nav" aria-label="Architecture review views"><div class="wrap">
+<div class="tablist" role="tablist" aria-label="Architecture review">
+
+<button class="tab" id="tab-workflow" type="button" role="tab" aria-controls="workflow" aria-selected="true" tabindex="0">Workflow</button>
+<button class="tab" id="tab-issues" type="button" role="tab" aria-controls="issues" aria-selected="false" tabindex="-1">Issues</button>
+<button class="tab" id="tab-solutions" type="button" role="tab" aria-controls="solutions" aria-selected="false" tabindex="-1">Solutions</button>
+<button class="tab" id="tab-build" type="button" role="tab" aria-controls="build" aria-selected="false" tabindex="-1">Build plan</button>
+</div></div></nav>
+<main class="wrap" id="review" tabindex="-1">
+<div class="legend" role="group" aria-label="Review legend">
+<strong>Legend</strong>
+<span class="legend-item"><span class="chip spec">[spec]</span> As specified</span>
+<span class="legend-item"><span class="chip fix">[fix]</span> Review change</span>
+<span class="legend-item"><span class="chip open">[open]</span> Verify on robot</span>
+</div>
+<section class="panel" id="workflow" role="tabpanel" aria-labelledby="tab-workflow" tabindex="0">
+<header class="panel-heading"><h2>Robot workflow</h2><p>How the AS2 starts, localizes, patrols, stops and returns to service.</p>
+<nav class="section-links" aria-label="Jump to a section"><a href="#hardware">Hardware</a><a href="#units">Software flow</a><a href="#lifecycle">Lifecycle</a><a href="#patrol">Patrol loop</a><a href="#integrity">Integrity</a><a href="#boot">Boot</a><a href="#stops">Stops and restarts</a></nav>
+</header>
+<section class="module" id="hardware"><h3>Hardware split</h3>
+<div class="cards hardware">
+<div class="card">
+  <p class="eyebrow">PC2 · Jetson Orin NX</p><h4>Localization and safety</h4>
+  <dl>
+    <dt>Computer</dt><dd>16 GB · JetPack 6.2 · Ubuntu 22.04 · ROS 2 Humble</dd>
+    <dt>Sensors</dt><dd>Livox Mid-360 for localization, −7° to +52° FOV, 0.22 m above base reference. Three depth cameras (front, left, right, assumed D435i). No rear camera.</dd>
+    <dt>Owns</dt><dd>Localization, Nav2, keep-outs, safety supervisor, perception and pins.</dd>
+    <dt>Links</dt><dd>Site-server Wi-Fi and LoRa on ESP32.</dd>
+  </dl>
+</div>
+<div class="card">
+  <p class="eyebrow">PC1 · Unitree (sealed)</p><h4>Locomotion and balance</h4>
+  <dl>
+    <dt>Computer</dt><dd>Unitree 8-core mainboard</dd>
+    <dt>Sensors</dt><dd>Head HD camera (135°) and head LiDAR (64–128 line, 360° × 189°).</dd>
+    <dt>Owns</dt><dd>Walking, balance, stairs gait and getting up.</dd>
+    <dt>Links</dt><dd>Wi-Fi, Bluetooth, 4G and Unitree MQTT/OTA. Handheld remote has top authority.</dd>
+  </dl>
+</div></div>
+<div class="rail" role="group" aria-label="Gated PC2 command path. R-8 safety gate to R-1 platform adapter to PC1 over DDS.">
+  <span class="rail-label">Gated PC2 command path</span>
+  <b>R-8 gate</b><span aria-hidden="true">→</span><b>R-1 adapter</b><span aria-hidden="true">→</span><b>PC1</b>
+  <span>Move, Damp, StandUp/Down and recovery over DDS</span>
+</div>
+<p class="note">Body about 18–20 kg · up to 3.7 m/s · 25 cm step · IP54 · 648 Wh (about 2.5 h with 15 kg payload).</p>
+</section>
+<section class="module" id="units"><h3>Software unit data flow</h3>
+<figure><div class="diagram-surface"><svg class="graph diagram-desktop" viewBox="0 0 1062 290" role="img" aria-label="Software data flow. R-2 sends localization through the integrity monitor to C-01. C-01 feeds R-3, R-8 and R-5. R-4 sends operations to R-3. R-3 requests speed from R-8. R-8 gates commands through R-1 to PC1. R-5 sends detections and R-8 sends safety events to R-7.">
+<defs><marker id="units-desktop-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path class="arrowhead" d="M0 0 L8 4 L0 8 Z"/></marker></defs>
+<path class="connector" d="M204 45 L237 45" marker-end="url(#units-desktop-arrow)"/>
+<path class="connector" d="M411 45 L444 45" marker-end="url(#units-desktop-arrow)"/>
+<path class="connector" d="M618 45 L651 45" marker-end="url(#units-desktop-arrow)"/>
+<path class="connector" d="M825 45 L858 45" marker-end="url(#units-desktop-arrow)"/>
+<path class="connector" d="M531 79 L531 111" marker-end="url(#units-desktop-arrow)"/>
+<path class="connector" d="M531 79 L531 93 L738 93 L738 111" marker-end="url(#units-desktop-arrow)"/>
+<path class="connector" d="M411 145 L444 145" marker-end="url(#units-desktop-arrow)"/>
+<path class="connector" d="M618 145 L651 145" marker-end="url(#units-desktop-arrow)"/>
+<path class="connector" d="M738 179 L738 211" marker-end="url(#units-desktop-arrow)"/>
+<path class="connector" d="M825 145 L945 145 L945 79" marker-end="url(#units-desktop-arrow)"/>
+<path class="connector" d="M825 245 L858 245" marker-end="url(#units-desktop-arrow)"/>
+<g><rect class="node-box" x="30" y="11" width="174" height="68" rx="9"/>
+<text class="node-title" x="117" y="34" text-anchor="middle">R-2 Localization</text>
+<text class="node-detail" x="117" y="50" text-anchor="middle">RKO-LIO</text>
+<text class="node-detail" x="117" y="66" text-anchor="middle">Map localizer</text>
+</g>
+<g><rect class="node-box node-accent" x="237" y="11" width="174" height="68" rx="9"/>
+<text class="node-title" x="324" y="42" text-anchor="middle">Integrity monitor</text>
+<text class="node-detail" x="324" y="58" text-anchor="middle">3 independent checks</text>
+</g>
+<g><rect class="node-box node-accent" x="444" y="11" width="174" height="68" rx="9"/>
+<text class="node-title" x="531" y="34" text-anchor="middle">C-01 Pose</text>
+<text class="node-detail" x="531" y="50" text-anchor="middle">Operative pose</text>
+<text class="node-detail" x="531" y="66" text-anchor="middle">σ + integrity state</text>
+</g>
+<g><rect class="node-box" x="651" y="11" width="174" height="68" rx="9"/>
+<text class="node-title" x="738" y="42" text-anchor="middle">R-5 Perception</text>
+<text class="node-detail" x="738" y="58" text-anchor="middle">C-02 detections</text>
+</g>
+<g><rect class="node-box" x="858" y="11" width="174" height="68" rx="9"/>
+<text class="node-title" x="945" y="34" text-anchor="middle">R-7 Link agent</text>
+<text class="node-detail" x="945" y="50" text-anchor="middle">Outbox</text>
+<text class="node-detail" x="945" y="66" text-anchor="middle">Flight recorder</text>
+</g>
+<g><rect class="node-box" x="237" y="111" width="174" height="68" rx="9"/>
+<text class="node-title" x="324" y="142" text-anchor="middle">R-4 Executive</text>
+<text class="node-detail" x="324" y="158" text-anchor="middle">C-18 abstract ops</text>
+</g>
+<g><rect class="node-box" x="444" y="111" width="174" height="68" rx="9"/>
+<text class="node-title" x="531" y="142" text-anchor="middle">R-3 Navigation</text>
+<text class="node-detail" x="531" y="158" text-anchor="middle">Nav2 + keep-outs</text>
+</g>
+<g><rect class="node-box node-accent" x="651" y="111" width="174" height="68" rx="9"/>
+<text class="node-title" x="738" y="134" text-anchor="middle">R-8 Supervisor</text>
+<text class="node-detail" x="738" y="150" text-anchor="middle">Velocity gate</text>
+<text class="node-detail" x="738" y="166" text-anchor="middle">Watchdog</text>
+</g>
+<g><rect class="node-box" x="651" y="211" width="174" height="68" rx="9"/>
+<text class="node-title" x="738" y="242" text-anchor="middle">R-1 Adapter</text>
+<text class="node-detail" x="738" y="258" text-anchor="middle">PC2 command adapter</text>
+</g>
+<g><rect class="node-box node-open" x="858" y="211" width="174" height="68" rx="9"/>
+<text class="node-title" x="945" y="242" text-anchor="middle">PC1 Locomotion</text>
+<text class="node-detail" x="945" y="258" text-anchor="middle">Sealed Unitree control</text>
+</g>
+</svg><svg class="graph diagram-mobile" viewBox="0 0 348 637" role="img" aria-label="Software data flow. R-2 sends localization through the integrity monitor to C-01. C-01 feeds R-3, R-8 and R-5. R-4 sends operations to R-3. R-3 requests speed from R-8. R-8 gates commands through R-1 to PC1. R-5 sends detections and R-8 sends safety events to R-7.">
+<defs><marker id="units-mobile-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path class="arrowhead" d="M0 0 L8 4 L0 8 Z"/></marker></defs>
+<path class="connector" d="M89.5 77 L89.5 101" marker-end="url(#units-mobile-arrow)"/>
+<path class="connector" d="M89.5 169 L89.5 193" marker-end="url(#units-mobile-arrow)"/>
+<path class="connector" d="M164 227 L182 227" marker-end="url(#units-mobile-arrow)"/>
+<path class="connector" d="M89.5 261 L89.5 285" marker-end="url(#units-mobile-arrow)"/>
+<path class="connector" d="M15 227 L6 227 L6 411 L15 411" marker-end="url(#units-mobile-arrow)"/>
+<path class="connector" d="M182 319 L164 319" marker-end="url(#units-mobile-arrow)"/>
+<path class="connector" d="M89.5 353 L89.5 377" marker-end="url(#units-mobile-arrow)"/>
+<path class="connector" d="M164 411 L182 411" marker-end="url(#units-mobile-arrow)"/>
+<path class="connector" d="M331 227 L342 227 L342 411 L331 411" marker-end="url(#units-mobile-arrow)"/>
+<path class="connector" d="M89.5 445 L89.5 469" marker-end="url(#units-mobile-arrow)"/>
+<path class="connector" d="M89.5 537 L89.5 561" marker-end="url(#units-mobile-arrow)"/>
+<g><rect class="node-box" x="15" y="9" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="32" text-anchor="middle">R-2 Localization</text>
+<text class="node-detail" x="89.5" y="48" text-anchor="middle">RKO-LIO</text>
+<text class="node-detail" x="89.5" y="64" text-anchor="middle">Map localizer</text>
+</g>
+<g><rect class="node-box node-accent" x="15" y="101" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="132" text-anchor="middle">Integrity monitor</text>
+<text class="node-detail" x="89.5" y="148" text-anchor="middle">3 independent checks</text>
+</g>
+<g><rect class="node-box node-accent" x="15" y="193" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="216" text-anchor="middle">C-01 Pose</text>
+<text class="node-detail" x="89.5" y="232" text-anchor="middle">Operative pose</text>
+<text class="node-detail" x="89.5" y="248" text-anchor="middle">σ + integrity state</text>
+</g>
+<g><rect class="node-box" x="182" y="193" width="149" height="68" rx="9"/>
+<text class="node-title" x="256.5" y="224" text-anchor="middle">R-5 Perception</text>
+<text class="node-detail" x="256.5" y="240" text-anchor="middle">C-02 detections</text>
+</g>
+<g><rect class="node-box" x="182" y="285" width="149" height="68" rx="9"/>
+<text class="node-title" x="256.5" y="316" text-anchor="middle">R-4 Executive</text>
+<text class="node-detail" x="256.5" y="332" text-anchor="middle">C-18 abstract ops</text>
+</g>
+<g><rect class="node-box" x="15" y="285" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="316" text-anchor="middle">R-3 Navigation</text>
+<text class="node-detail" x="89.5" y="332" text-anchor="middle">Nav2 + keep-outs</text>
+</g>
+<g><rect class="node-box node-accent" x="15" y="377" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="400" text-anchor="middle">R-8 Supervisor</text>
+<text class="node-detail" x="89.5" y="416" text-anchor="middle">Velocity gate</text>
+<text class="node-detail" x="89.5" y="432" text-anchor="middle">Watchdog</text>
+</g>
+<g><rect class="node-box" x="182" y="377" width="149" height="68" rx="9"/>
+<text class="node-title" x="256.5" y="400" text-anchor="middle">R-7 Link agent</text>
+<text class="node-detail" x="256.5" y="416" text-anchor="middle">Outbox</text>
+<text class="node-detail" x="256.5" y="432" text-anchor="middle">Flight recorder</text>
+</g>
+<g><rect class="node-box" x="15" y="469" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="500" text-anchor="middle">R-1 Adapter</text>
+<text class="node-detail" x="89.5" y="516" text-anchor="middle">PC2 command adapter</text>
+</g>
+<g><rect class="node-box node-open" x="15" y="561" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="592" text-anchor="middle">PC1 Locomotion</text>
+<text class="node-detail" x="89.5" y="608" text-anchor="middle">Sealed Unitree control</text>
+</g>
+</svg></div><figcaption>R-4 selects the next operation, R-3 requests speed, and R-8 allows, slows or stops motion (I12). R-8 sends C-05 safety events to R-7. The integrity monitor owns the position state.</figcaption></figure>
+</section>
+<section class="module" id="layers"><h3>Safety layers</h3>
+<p class="intro">Strongest first</p>
+<ol class="stack">
+<li class="open"><span class="chip">L0</span><div><strong>Physical e-stop</strong><p>Hardware switch (GH1.25, zero torque). <span class="chip open">[open]</span> Verify whether a cut wire triggers the stop with an open-pins bench test.</p></div></li>
+<li class="accent"><span class="chip">L1</span><div><strong>R-8 supervisor</strong><p>Velocity gate, watchdogs and condition table. <span class="chip fix">[fix]</span> Sole obstacle, drop-off and keep-out protection under SDK control.</p></div></li>
+<li><span class="chip">L2</span><div><strong>R-3 navigation</strong><p>Keep-out map, speed zones and recovery. Plans against the same inflated margin R-8 enforces.</p></div></li>
+<li><span class="chip">L3</span><div><strong>R-4 executive</strong><p>Wait, skip and return policies.</p></div></li>
+<li><span class="chip">L4</span><div><strong>Cloud / command center</strong><p>Risk-reducing commands only. Immediate safety stays on the robot.</p></div></li>
+</ol></section>
+<section class="module" id="lifecycle"><h3>Lifecycle</h3>
+<p class="intro">Select a phase to inspect its steps.</p>
+<div class="phase-nav" role="tablist" aria-label="Lifecycle phase">
+<button class="phase-tab" id="phase-tab-0" type="button" role="tab" aria-selected="true" aria-controls="phase-0" tabindex="0"><span class="phase-number">0</span>Site setup</button>
+<button class="phase-tab" id="phase-tab-1" type="button" role="tab" aria-selected="false" aria-controls="phase-1" tabindex="-1"><span class="phase-number">1</span>Commissioning</button>
+<button class="phase-tab" id="phase-tab-2" type="button" role="tab" aria-selected="false" aria-controls="phase-2" tabindex="-1"><span class="phase-number">2</span>Mapping walk</button>
+<button class="phase-tab" id="phase-tab-3" type="button" role="tab" aria-selected="false" aria-controls="phase-3" tabindex="-1"><span class="phase-number">3</span>Map processing</button>
+<button class="phase-tab" id="phase-tab-4" type="button" role="tab" aria-selected="false" aria-controls="phase-4" tabindex="-1"><span class="phase-number">4</span>Boot and confirm</button>
+<button class="phase-tab" id="phase-tab-5" type="button" role="tab" aria-selected="false" aria-controls="phase-5" tabindex="-1"><span class="phase-number">5</span>Start checklist</button>
+<button class="phase-tab" id="phase-tab-6" type="button" role="tab" aria-selected="false" aria-controls="phase-6" tabindex="-1"><span class="phase-number">6</span>Undock</button>
+<button class="phase-tab" id="phase-tab-7" type="button" role="tab" aria-selected="false" aria-controls="phase-7" tabindex="-1"><span class="phase-number">7</span>Patrol loop</button>
+<button class="phase-tab" id="phase-tab-8" type="button" role="tab" aria-selected="false" aria-controls="phase-8" tabindex="-1"><span class="phase-number">8</span>Degraded / recovery</button>
+<button class="phase-tab" id="phase-tab-9" type="button" role="tab" aria-selected="false" aria-controls="phase-9" tabindex="-1"><span class="phase-number">9</span>Return and charge</button>
+<button class="phase-tab" id="phase-tab-10" type="button" role="tab" aria-selected="false" aria-controls="phase-10" tabindex="-1"><span class="phase-number">10</span>Stop and restart</button>
+<button class="phase-tab" id="phase-tab-11" type="button" role="tab" aria-selected="false" aria-controls="phase-11" tabindex="-1"><span class="phase-number">11</span>Area re-map</button>
+</div>
+<div class="phase prose" id="phase-0" role="tabpanel" aria-labelledby="phase-tab-0" tabindex="0"><h4>Site setup (once per site, updated as the site changes)</h4><ol>
+<li><strong><span class="chip spec">[spec]</span></strong> The site team uploads the drawing and marks control points (site frame).</li>
+<li><strong><span class="chip spec">[spec]</span></strong> The surveyor places marker plates (30 cm AprilTag + survey target + reflector ring) in <strong>islands and corridors</strong> (about 8–15 per floor). Deliverable: a DD-07 CSV (point, kind, coordinates, floor, CRS, σ), a control/check split, ≥3 drawing reference points, and a residual report.</li>
+<li><strong><span class="chip fix">[fix]</span></strong> Placement rules for repetitive column bays:
+<ul>
+<li>islands of ≥3 markers, irregular, ≥2 uniquely patterned islands per floor;</li>
+<li>a unique tag every few bays along each corridor;</li>
+<li>a tag at every start, park and battery-swap spot, at connectors (stairs/ramps) and at the dock.</li>
+</ul>
+</li>
+<li><strong><span class="chip spec">[spec]</span></strong> Dock kit: Unitree pad + charger inside a <strong>shelter</strong> with a surveyed 15 cm docking marker.</li>
+<li><strong><span class="chip fix">[fix]</span></strong> Paint keep-clear areas:
+<ul>
+<li>a <strong>1.5 m turning circle</strong> at every home station, park spot, swap spot and pre-dock pose;</li>
+<li>keep the shelter floor clear and the shelter locked while charging.</li>
+</ul>
+</li>
+<li><strong><span class="chip spec">[spec]</span></strong> Keep-out zones (excavations, crane swing) are drawn, signed (C-03) and pushed to the robot. <strong><span class="chip fix">[fix]</span></strong> Every known floor opening is a keep-out whether covered or not.</li>
+<li><strong><span class="chip fix">[fix]</span></strong> First mapping walk also records every dead-end aisle and whether it has a 1.5 m turning spot.</li>
+<li><strong><span class="chip fix">[fix]</span></strong> Name and train a <strong>site robot steward</strong>: 2 people from the general contractor, about 1 day each.</li>
+</ol>
+</div>
+<div class="phase prose" id="phase-1" role="tabpanel" aria-labelledby="phase-tab-1" tabindex="0" hidden><h4>Commissioning, day 0 (before the robot walks on site)</h4><ol>
+<li><strong><span class="chip spec">[spec]</span></strong> SP-01: full PC2 image backup. <strong><span class="chip fix">[fix]</span></strong> Record <strong>every topic, service and process</strong> on PC2 with the robot walking, so nothing we need disappears silently.</li>
+<li><strong><span class="chip spec">[spec]</span></strong> Reflash PC2 to JetPack 6.2 / Humble, then confirm SDK commands to PC1 (stand, slow Move, damp, recovery).</li>
+<li><strong><span class="chip fix">[fix]</span></strong> Security and stop checks:
+<ul>
+<li>passive traffic capture with 4G off;</li>
+<li>LAN and DDS scan of 192.168.123.0/24 and .124.0/24;</li>
+<li>spoofed-Move test from a laptop with the robot on a stand;</li>
+<li>BLE advertising check;</li>
+<li>firmware version recorded and frozen.</li>
+</ul>
+</li>
+<li><strong><span class="chip fix">[fix]</span></strong> Stop-path tests:
+<ul>
+<li>command-loss stop distance (PC2 off / cable unplugged) at 0.3, 0.5 and 0.8 m/s;</li>
+<li>braking at the same speeds;</li>
+<li>handheld-takeover detection;</li>
+<li>e-stop open-pins check;</li>
+<li>clean handover (20 boots, no shaking);</li>
+<li>0.5 s DDS block → no lurch.</li>
+</ul>
+</li>
+<li><strong><span class="chip fix">[fix]</span></strong> Measure the walking envelope (footprint incl. payload and cage, from video) and behind-the-robot blind spots.</li>
+<li><strong><span class="chip spec">[spec]</span></strong> SP-02 localization trials (A-1…A-9). <strong><span class="chip fix">[fix]</span></strong> Add: cold starts in the most repetitive bays, injected one-pitch map offset and slow creep, and CPU at design temperature with perception load.</li>
+</ol>
+</div>
+<div class="phase prose" id="phase-2" role="tabpanel" aria-labelledby="phase-tab-2" tabindex="0" hidden><h4>Mapping walk</h4><ul>
+<li><strong><span class="chip spec">[spec]</span></strong> On a floor with <strong>no registered map</strong>: Mapping mode, accompanied (it switches off <code>keepout_inside</code>, stale-version and localization-floor checks).</li>
+<li><strong><span class="chip fix">[fix]</span></strong> On a floor that <strong>already has a map and zones</strong>: record the re-map as a <strong>patrol-type mission on the active map</strong>, accompanied, at mapping speed, with every R-8 condition on.</li>
+<li><strong><span class="chip fix">[fix]</span></strong> If the old map can no longer localize an area:
+<ol>
+<li><strong>retire</strong> that area's map (a guarded, logged action like removing a zone);</li>
+<li>physically mark the hazards;</li>
+<li>map it in Mapping mode with a person walking ahead;</li>
+<li>keep the area out of patrols until the new tile is registered and activated.</li>
+</ol>
+</li>
+<li><strong><span class="chip fix">[fix]</span></strong> Recorder: rosbag2 → MCAP on a dedicated NVMe, no on-the-fly compression, a per-topic count and gap check at the end. Bad runs are marked unusable automatically.</li>
+</ul>
+</div>
+<div class="phase prose" id="phase-3" role="tabpanel" aria-labelledby="phase-tab-3" tabindex="0" hidden><h4>Map processing (offline, at the site server or cloud)</h4><ol>
+<li><strong><span class="chip spec">[spec]</span></strong> Offline SLAM with loop closure, then register to the drawing through surveyed control points. <strong>Gate: ≤0.10 m at checkpoints.</strong></li>
+<li><strong><span class="chip fix">[fix]</span></strong> Build the localization map from <strong>structure only</strong>: columns, walls, slab edges, roof structure. Crop the floor-level band where stock and materials move.</li>
+<li><strong><span class="chip spec">[spec]</span></strong> Sign the robot map (C-24). <strong>Activation only at the dock, never during a mission.</strong></li>
+<li><strong><span class="chip fix">[fix]</span></strong> The dense GLIM map (L-4) stays offline (3D view, change detection). It is <em>not</em> the live prior in build 1.</li>
+<li><strong><span class="chip fix">[fix]</span></strong> Per-area tile re-map: check seams. Check markers within about 10 m of a tile boundary must agree within 0.10 m in both tiles, and one seam crossing is replayed before activation.</li>
+</ol>
+</div>
+<div class="phase prose" id="phase-4" role="tabpanel" aria-labelledby="phase-tab-4" tabindex="0" hidden><h4>Boot and position confirmation</h4><p><a href="#boot">Boot state diagram</a></p><ul>
+<li><strong><span class="chip fix">[fix]</span></strong> Until the position is confirmed, the robot may stand and turn in place, <strong>nothing else</strong>, and only on a painted circle or in the shelter.</li>
+<li><strong><span class="chip open">[open]</span></strong> In the dock: if the depth cameras can read the 15 cm tag while lying down (V-66), confirm before standing; otherwise stand first, then read.</li>
+<li><strong><span class="chip fix">[fix]</span></strong> Wrong floor: <code>level_id</code> changes only after traversing a mapped connector (stairs/ramp). A fix on another level without that traversal = <strong>lost</strong>.</li>
+<li><strong><span class="chip fix">[fix]</span></strong> Every e-stop or fall is a <strong>cold start</strong>. After a fall, auto-recovery is off with the payload: a person rights the robot, then a calibration self-check runs.</li>
+</ul>
+</div>
+<div class="phase prose" id="phase-5" role="tabpanel" aria-labelledby="phase-tab-5" tabindex="0" hidden><h4>Start checklist (A4) — all must pass</h4><div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Check</th>
+<th scope="col">Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Battery</td>
+<td>≥ 60% <strong>and</strong> energy for route + return + reserve</td>
+</tr>
+<tr>
+<td>Versions</td>
+<td>Applied set = latest signed site manifest (zones, frame, settings, model, <strong>map</strong>)</td>
+</tr>
+<tr>
+<td><strong>Position <span class="chip fix">[fix]</span></strong></td>
+<td>Integrity state OK <strong>and position confirmed by an independent landmark this session</strong> (<code>loc_quality</code> alone is not enough)</td>
+</tr>
+<tr>
+<td>Health</td>
+<td>Sensors fresh, no active critical stop, R-8 in Enforce</td>
+</tr>
+<tr>
+<td>Firmware <span class="chip fix">[fix]</span></td>
+<td>PC1 version matches the frozen manifest; refuse mission on mismatch</td>
+</tr>
+<tr>
+<td>Authority</td>
+<td>Start is risk-increasing: primary channel + capability (or LoRa template when enabled)</td>
+</tr>
+</tbody>
+</table></div>
+</div>
+<div class="phase prose" id="phase-6" role="tabpanel" aria-labelledby="phase-tab-6" tabindex="0" hidden><h4>Undock</h4><ul>
+<li><strong><span class="chip spec">[spec]</span></strong> Stand up, back off to the pre-dock pose (about 1 m).</li>
+<li><strong><span class="chip fix">[fix]</span></strong> Replace the back-off with:
+<ol>
+<li>check both sides with the side depth cameras and the doorway with the Mid-360's rear returns;</li>
+<li><strong>turn 180° in place inside the shelter</strong> (needs ≥1.5 m clear inner width);</li>
+<li>walk out <strong>forward</strong>.</li>
+</ol>
+</li>
+<li>If the shelter is narrower than 1.5 m, keep the back-off as the one reverse: 0.2 m/s along a painted keep-clear lane.</li>
+</ul>
+</div>
+<div class="phase prose" id="phase-7" role="tabpanel" aria-labelledby="phase-tab-7" tabindex="0" hidden><h4>Patrol loop (the core runtime cycle)</h4><p><a href="#patrol">Patrol pipeline</a></p><p><strong>7a. Localization <span class="chip spec">[spec]</span> <span class="chip fix">[fix]</span></strong></p>
+<ul>
+<li>
+<p>RKO-LIO odometry at 10 Hz plus the <code>lidar_localization_ros2</code> map localizer at 2–5 Hz on the Mid-360, against the robot's own signed per-floor map. FAST-LIO2 is compared on arrival.</p>
+</li>
+<li>
+<p>Jump rule: a single correction &gt;0.3 m or &gt;5° is <strong>untrusted</strong> until resolved.</p>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span> Accumulation:</strong></p>
+<ul>
+<li><strong>net</strong> correction over a 10 m window &gt;0.3 m / 5° → untrusted (catches slow drift);</li>
+<li><strong>sum</strong> of correction sizes &gt;0.6 m → degraded (localizer flipping between two fits).</li>
+</ul>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span> While a correction is disputed,</strong> C-01 publishes the <strong>odometry position as the operative position</strong>, with the disputed correction in a separate field. R-3, R-8 and pins all use that one position.</p>
+</li>
+<li>
+<p>How a dispute ends:</p>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Disputed correction</th>
+<th scope="col">Ends when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>≤1 m</td>
+<td>consistency over ≥5 m within 0.1 m <strong>and</strong> the leg-vs-LiDAR check passes, <strong>or</strong> a landmark</td>
+</tr>
+<tr>
+<td>1 m to half a bay pitch</td>
+<td>landmark only (degraded, limp speed toward the next landmark)</td>
+</tr>
+<tr>
+<td>&gt; half a bay pitch</td>
+<td>straight to <strong>untrusted</strong></td>
+</tr>
+<tr>
+<td>any size, unresolved past the drift budget</td>
+<td><strong>untrusted</strong></td>
+</tr>
+</tbody>
+</table></div>
+</li>
+</ul>
+<p><strong>7b. Integrity monitor <span class="chip fix">[fix]</span></strong>: separate from R-2 and R-8, under 0.3 core. Three checks, each independent of the scan match:</p>
+<ol>
+<li><strong>Landmarks:</strong> predicted vs observed marker positions, plus &quot;expected but not seen&quot;.</li>
+<li><strong>Correction consistency:</strong> the accumulation rules above.</li>
+<li><strong>Leg vs LiDAR odometry:</strong> divergence over the window, plus <strong>freshness</strong>. A leg-odometry stream that stops advancing for 300 ms is a failed check (the signature of a hung motion side).</li>
+</ol>
+<p><strong>Combination is a rule, not a weighted score:</strong></p>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">State</th>
+<th scope="col">Trigger</th>
+<th scope="col">Robot does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>OK</strong></td>
+<td>all checks pass</td>
+<td>normal speed caps</td>
+</tr>
+<tr>
+<td><strong>Degraded</strong></td>
+<td>any one check fails, or sum-of-corrections limit exceeded</td>
+<td>slow; margin gets the integrity term; seek the next landmark</td>
+</tr>
+<tr>
+<td><strong>Untrusted</strong></td>
+<td>two independent checks fail, a landmark contradiction (several markers share one offset), net-correction limit exceeded, or a dispute &gt; half a pitch</td>
+<td><strong>stop and hold</strong>; needs landmark confirmation</td>
+</tr>
+<tr>
+<td><strong>Lost</strong></td>
+<td>localizer failure / fix on the wrong level</td>
+<td>stop; relocalization protocol</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>7c. Navigation and the safety gate</strong></p>
+<ul>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> Effective keep-out boundary = <strong>polygon + e_align + e_loc + d_stop(v)</strong>:</p>
+<ul>
+<li><strong>e_align:</strong> map registration residual (≤0.10 m).</li>
+<li><strong>e_loc:</strong> max(2σ, integrity floor). The floor is the measured p99 of check-marker residuals; in degraded, add the disputed correction.</li>
+<li><strong>d_stop(v):</strong> v × (loop 50 ms + intervention ≤100 ms + command-to-zero) + measured braking. It must also cover the <strong>PC2-crash walk-on</strong> (undisclosed PC1 timeout + braking).</li>
+</ul>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> Footprint = <strong>walking envelope</strong> incl. payload and cage (not the 720 × 378 mm stand outline).</p>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> Speed caps:</p>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Where</th>
+<th scope="col">Cap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Open slab</td>
+<td>0.8 m/s</td>
+</tr>
+<tr>
+<td>Within 2 m of a forbid zone</td>
+<td>0.5 m/s</td>
+</tr>
+<tr>
+<td>Near people</td>
+<td>0.3 m/s (2 m bubble + 3 m slow ring)</td>
+</tr>
+<tr>
+<td>Limp mode</td>
+<td>0.3 m/s</td>
+</tr>
+</tbody>
+</table></div>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> R-3 plans against the <strong>same inflated margin</strong> R-8 enforces. If R-8 stops the robot at the same boundary twice in one mission, the mission holds and alerts (no third attempt).</p>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> Motion rules (no sensing of low obstacles behind the robot):</p>
+<ul>
+<li><strong>no backward walking</strong>;</li>
+<li>turn in place only where the swept circle was seen clear within 30 s, or on a painted circle, with live monitoring during the turn.</li>
+</ul>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> Drop-off check ahead: the front depth cameras confirm floor out to d_stop(v) + 0.3 m in cells of 0.2 × 0.2 m.</p>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Cell state</th>
+<th scope="col">Robot does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Missing</strong> (a drop seen)</td>
+<td>stop and hold</td>
+</tr>
+<tr>
+<td><strong>Not seen</strong> (too few valid pixels)</td>
+<td>slow to a speed that fits ground already seen (memory ≤10 s / ≤1.5 m travel); hold if not-seen lasts &gt;3 m or 15 s</td>
+</tr>
+<tr>
+<td>Never-seen cell</td>
+<td>never stepped onto</td>
+</tr>
+</tbody>
+</table></div>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> Stairs: <strong>mapped connectors only</strong>, entered from a marked, tag-confirmed start. Remote operator drives through R-8 (not the handheld). Accompanied, <strong>up flights only</strong> in build 1.</p>
+</li>
+</ul>
+<p><strong>7d. Perception and pins</strong></p>
+<ol>
+<li>
+<p><strong><span class="chip spec">[spec]</span></strong> The detector finds a hazard; the pin is placed in the site frame.</p>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> Pose = buffered high-rate pose (≥100 Hz), interpolated at <strong>mid-exposure</strong>.</p>
+<ul>
+<li>Take the 3D position from the <strong>global-shutter depth frame</strong>.</li>
+<li>If the bearing must come from rolling-shutter colour, time it at the box-centre row.</li>
+</ul>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> Clocks:</p>
+<ul>
+<li>Jetson disciplined by NTP from the site server;</li>
+<li>Jetson as PTP master for the Mid-360;</li>
+<li>camera timestamps mapped to the system clock;</li>
+<li>inter-sensor offsets under 10 ms.</li>
+</ul>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> Position source order:</p>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Order</th>
+<th scope="col">Source</th>
+<th scope="col">Condition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Depth</td>
+<td>≤3 m, enough valid pixels</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Mid-360 points in the box</td>
+<td></td>
+</tr>
+<tr>
+<td>3</td>
+<td>Map ray-cast</td>
+<td>map error added to σ</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Ground plane</td>
+<td>marked approximate; life-safety classes go to review</td>
+</tr>
+</tbody>
+</table></div>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> C-02 carries:</p>
+<ul>
+<li><code>capture_time</code>, <code>calibration_version</code>, <code>position_source</code>, <code>site_frame_version</code>, <code>map_version</code>;</li>
+<li>σ including time offset and calibration error.</li>
+</ul>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> Merge (M1–M6):</p>
+<ul>
+<li>the σ inflation is capped at 2× the base radius, and high-σ detections go to review as &quot;position uncertain&quot;;</li>
+<li><strong>line hazards</strong> (slab edges, guardrails) merge as intervals along an edge;</li>
+<li>a line hazard resolves only after ≥90% of its length is seen clear.</li>
+</ul>
+</li>
+<li>
+<p><strong><span class="chip spec">[spec]</span></strong> The command center review queue. <strong><span class="chip fix">[fix]</span></strong> Every <code>safety_intervention</code> is tagged true/false by a reviewer (2–5 min/day), which is the threshold-tuning loop.</p>
+</li>
+</ol>
+</div>
+<div class="phase prose" id="phase-8" role="tabpanel" aria-labelledby="phase-tab-8" tabindex="0" hidden><h4>Degraded operation and recovery</h4><p><strong><span class="chip spec">[spec]</span></strong> Relocalization protocol, degraded → lost:</p>
+<ol>
+<li>stop and re-match the scan within the uncertainty circle;</li>
+<li>turn in place;</li>
+<li>walk slowly (at most 15 m) to the nearest landmark;</li>
+<li>hold and ask a person.</li>
+</ol>
+<p><strong><span class="chip fix">[fix]</span> Limits:</strong></p>
+<ul>
+<li>the relocalizing walk only while odometry continuity holds <strong>and</strong> the uncertainty circle is smaller than half a bay pitch;</li>
+<li>limp speed 0.3 m/s, forward only, footprint inflated by the circle radius;</li>
+<li>turns only where the swept circle was seen clear;</li>
+<li>auto-resume after a degraded stop only if odometry continuity held during the stop <strong>and</strong> the monitor is OK.</li>
+</ul>
+<p><strong><span class="chip spec">[spec]</span> Degradation matrix:</strong> each process restarts with backoff (3 attempts) and only its dependants are lost:</p>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Process that failed</th>
+<th scope="col">Robot does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Perception</td>
+<td>limp mode</td>
+</tr>
+<tr>
+<td>Link agent</td>
+<td>continues offline</td>
+</tr>
+<tr>
+<td>Executive</td>
+<td>holds</td>
+</tr>
+<tr>
+<td>Navigation or localization</td>
+<td>stops</td>
+</tr>
+<tr>
+<td>R-8</td>
+<td>stops by design</td>
+</tr>
+</tbody>
+</table></div>
+</div>
+<div class="phase prose" id="phase-9" role="tabpanel" aria-labelledby="phase-tab-9" tabindex="0" hidden><h4>Return, dock and charge</h4><ol>
+<li><strong><span class="chip spec">[spec]</span></strong> Return when energy &lt; energy-to-dock + 15% reserve.</li>
+<li><strong><span class="chip spec">[spec]</span></strong> Docking:
+<ol>
+<li>go to the pre-dock pose (about 1 m);</li>
+<li>detect the marker and fine-align;</li>
+<li>walk onto the pad and lie prone;</li>
+<li>confirm charging current.</li>
+</ol>
+<ul>
+<li>On failure, retry ×2, then go to the home station and alert. Target ≥90%.</li>
+</ul>
+</li>
+<li><strong><span class="chip fix">[fix]</span></strong> After a failed dock: turn in place at the painted pre-dock circle (no back-off), then retry.</li>
+<li><strong><span class="chip spec">[spec]</span></strong> Resume after reaching 90% if the run is still in its window.</li>
+<li><strong><span class="chip spec">[spec]</span></strong> Battery critical → <strong>safe park</strong>: flat, out of walkways and stairs; sit; P1 alert + LoRa beacon.</li>
+</ol>
+</div>
+<div class="phase prose" id="phase-10" role="tabpanel" aria-labelledby="phase-tab-10" tabindex="0" hidden><h4>Stops and restarts (B1a, condensed)</h4><div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Stop cause</th>
+<th scope="col">Restart by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Person/obstacle in near zone</td>
+<td>Automatic when clear N s</td>
+</tr>
+<tr>
+<td>Localization degraded / stale sensor</td>
+<td>Automatic <strong>only if odometry continuity held + monitor OK <span class="chip fix">[fix]</span></strong>, else a person</td>
+</tr>
+<tr>
+<td>Untrusted position <span class="chip fix">[fix]</span></td>
+<td>Landmark confirmation (automatic if seen), else a person</td>
+</tr>
+<tr>
+<td>Inside keep-out / unsigned versions</td>
+<td>Person (on site or remote, primary channel)</td>
+</tr>
+<tr>
+<td>Fall without collision</td>
+<td>Self-check + remote confirmation after video review</td>
+</tr>
+<tr>
+<td>Collision, supervisor fault</td>
+<td>Person on site, inspection checklist</td>
+</tr>
+<tr>
+<td>Handheld used / paused</td>
+<td>Person, full start checklist</td>
+</tr>
+<tr>
+<td>PC1 state stream silent 300 ms <span class="chip fix">[fix]</span></td>
+<td>Mission aborted + alert</td>
+</tr>
+<tr>
+<td>Both links lost ≥600 s</td>
+<td>Finish the current station, return to dock, resume on reconnect</td>
+</tr>
+</tbody>
+</table></div>
+</div>
+<div class="phase prose" id="phase-11" role="tabpanel" aria-labelledby="phase-tab-11" tabindex="0" hidden><h4>Keeping the map true (weekly change)</h4><ol>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> Check-marker and landmark residuals are logged on <strong>every patrol, per area</strong>.</p>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> Re-map trigger: p95 residual &gt;0.10 m on two consecutive patrols that crossed the area, with ≥3 check markers sighted there.</p>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> A <strong>common offset everywhere</strong> (dock included) is a survey/frame problem. Send it to the surveyor, not to a re-map.</p>
+</li>
+<li>
+<p><strong><span class="chip fix">[fix]</span></strong> Moved marker vs wrong bay:</p>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">What the markers show</th>
+<th scope="col">Meaning</th>
+<th scope="col">Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Several markers share one offset</td>
+<td>localizer wrong</td>
+<td><strong>untrusted</strong></td>
+</tr>
+<tr>
+<td>One marker off, rest of its island agrees</td>
+<td>marker moved</td>
+<td><strong>suspect</strong>; quarantine only after 3 agreeing passes</td>
+</tr>
+<tr>
+<td>Single marker in view, disagrees</td>
+<td>ambiguous</td>
+<td><strong>degraded</strong>; never quarantine on this evidence</td>
+</tr>
+</tbody>
+</table></div>
+</li>
+<li>
+<p><strong><span class="chip spec">[spec]</span></strong> The site manager schedules the re-map, which goes back to Phase 2 for that tile only.</p>
+</li>
+</ol>
+</div>
+<div class="phase-branches">
+<h4>Branches from patrol (7)</h4>
+<ul>
+<li><strong>State leaves OK</strong> <span>→ 8 Recovery → 7 Patrol</span></li>
+<li><strong>Return and charge</strong> <span>→ 9 Dock → 4 Boot (resume at ≥90%)</span></li>
+<li><strong>Stop event</strong> <span>→ 10 Restart matrix → 4 Boot</span></li>
+<li><strong>Area drift trigger</strong> <span>→ 11 Area re-map → 3 Map processing</span></li>
+</ul></div></section>
+<section class="module" id="patrol"><h3>Patrol-loop pipeline</h3>
+<figure><div class="diagram-surface"><svg class="graph diagram-desktop" viewBox="0 0 1062 280" role="img" aria-label="Patrol pipeline. Sensors feed odometry, map localization, jump and accumulation rules, integrity monitor and C-01. C-01 feeds R-3 navigation, the R-8 gate and PC1 via R-1. C-01 also feeds perception pins and the merge and review queue.">
+<defs><marker id="patrol-desktop-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path class="arrowhead" d="M0 0 L8 4 L0 8 Z"/></marker></defs>
+<path class="connector" d="M204 44 L237 44" marker-end="url(#patrol-desktop-arrow)"/>
+<path class="connector" d="M411 44 L444 44" marker-end="url(#patrol-desktop-arrow)"/>
+<path class="connector" d="M618 44 L651 44" marker-end="url(#patrol-desktop-arrow)"/>
+<path class="connector" d="M825 44 L858 44" marker-end="url(#patrol-desktop-arrow)"/>
+<path class="connector" d="M945 78 L945 106" marker-end="url(#patrol-desktop-arrow)"/>
+<path class="connector" d="M858 140 L825 140" marker-end="url(#patrol-desktop-arrow)"/>
+<path class="connector" d="M651 140 L618 140" marker-end="url(#patrol-desktop-arrow)"/>
+<path class="connector" d="M444 140 L411 140" marker-end="url(#patrol-desktop-arrow)"/>
+<path class="connector" d="M945 174 L945 202" marker-end="url(#patrol-desktop-arrow)"/>
+<path class="connector" d="M858 236 L825 236" marker-end="url(#patrol-desktop-arrow)"/>
+<g><rect class="node-box" x="30" y="10" width="174" height="68" rx="9"/>
+<text class="node-title" x="117" y="33" text-anchor="middle">Sensors</text>
+<text class="node-detail" x="117" y="49" text-anchor="middle">Mid-360 10 Hz · IMU</text>
+<text class="node-detail" x="117" y="65" text-anchor="middle">Leg odom · 3× depth</text>
+</g>
+<g><rect class="node-box" x="237" y="10" width="174" height="68" rx="9"/>
+<text class="node-title" x="324" y="41" text-anchor="middle">RKO-LIO</text>
+<text class="node-detail" x="324" y="57" text-anchor="middle">Odometry at 10 Hz</text>
+</g>
+<g><rect class="node-box" x="444" y="10" width="174" height="68" rx="9"/>
+<text class="node-title" x="531" y="41" text-anchor="middle">Map localizer</text>
+<text class="node-detail" x="531" y="57" text-anchor="middle">2–5 Hz on signed C-24</text>
+</g>
+<g><rect class="node-box node-open" x="651" y="10" width="174" height="68" rx="9"/>
+<text class="node-title" x="738" y="41" text-anchor="middle">Correction rules</text>
+<text class="node-detail" x="738" y="57" text-anchor="middle">Jump + accumulation</text>
+</g>
+<g><rect class="node-box node-accent" x="858" y="10" width="174" height="68" rx="9"/>
+<text class="node-title" x="945" y="41" text-anchor="middle">Integrity monitor</text>
+<text class="node-detail" x="945" y="57" text-anchor="middle">3 independent checks</text>
+</g>
+<g><rect class="node-box node-accent" x="858" y="106" width="174" height="68" rx="9"/>
+<text class="node-title" x="945" y="137" text-anchor="middle">C-01 at 10 Hz</text>
+<text class="node-detail" x="945" y="153" text-anchor="middle">Pose, σ, state, level</text>
+</g>
+<g><rect class="node-box" x="651" y="106" width="174" height="68" rx="9"/>
+<text class="node-title" x="738" y="137" text-anchor="middle">R-3 Navigation</text>
+<text class="node-detail" x="738" y="153" text-anchor="middle">Inflated margin</text>
+</g>
+<g><rect class="node-box node-accent" x="444" y="106" width="174" height="68" rx="9"/>
+<text class="node-title" x="531" y="137" text-anchor="middle">R-8 Gate</text>
+<text class="node-detail" x="531" y="153" text-anchor="middle">Allow, slow or stop</text>
+</g>
+<g><rect class="node-box" x="237" y="106" width="174" height="68" rx="9"/>
+<text class="node-title" x="324" y="137" text-anchor="middle">PC1 Locomotion</text>
+<text class="node-detail" x="324" y="153" text-anchor="middle">Gated through R-1</text>
+</g>
+<g><rect class="node-box" x="858" y="202" width="174" height="68" rx="9"/>
+<text class="node-title" x="945" y="233" text-anchor="middle">Perception pins</text>
+<text class="node-detail" x="945" y="249" text-anchor="middle">Pose at mid-exposure</text>
+</g>
+<g><rect class="node-box" x="651" y="202" width="174" height="68" rx="9"/>
+<text class="node-title" x="738" y="233" text-anchor="middle">Review queue</text>
+<text class="node-detail" x="738" y="249" text-anchor="middle">Merge M1–M6</text>
+</g>
+</svg><svg class="graph diagram-mobile" viewBox="0 0 348 775" role="img" aria-label="Patrol pipeline. Sensors feed odometry, map localization, jump and accumulation rules, integrity monitor and C-01. C-01 feeds R-3 navigation, the R-8 gate and PC1 via R-1. C-01 also feeds perception pins and the merge and review queue.">
+<defs><marker id="patrol-mobile-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path class="arrowhead" d="M0 0 L8 4 L0 8 Z"/></marker></defs>
+<path class="connector" d="M174 76 L174 94" marker-end="url(#patrol-mobile-arrow)"/>
+<path class="connector" d="M174 162 L174 180" marker-end="url(#patrol-mobile-arrow)"/>
+<path class="connector" d="M174 248 L174 266" marker-end="url(#patrol-mobile-arrow)"/>
+<path class="connector" d="M174 334 L174 352" marker-end="url(#patrol-mobile-arrow)"/>
+<path class="connector" d="M174 420 L174 438" marker-end="url(#patrol-mobile-arrow)"/>
+<path class="connector" d="M174 506 L174 514 L89.5 514 L89.5 524" marker-end="url(#patrol-mobile-arrow)"/>
+<path class="connector" d="M174 506 L174 514 L258.5 514 L258.5 524" marker-end="url(#patrol-mobile-arrow)"/>
+<path class="connector" d="M89.5 592 L89.5 610" marker-end="url(#patrol-mobile-arrow)"/>
+<path class="connector" d="M89.5 678 L89.5 696" marker-end="url(#patrol-mobile-arrow)"/>
+<path class="connector" d="M258.5 592 L258.5 610" marker-end="url(#patrol-mobile-arrow)"/>
+<g><rect class="node-box" x="96" y="8" width="156" height="68" rx="9"/>
+<text class="node-title" x="174" y="31" text-anchor="middle">Sensors</text>
+<text class="node-detail" x="174" y="47" text-anchor="middle">Mid-360 10 Hz · IMU</text>
+<text class="node-detail" x="174" y="63" text-anchor="middle">Leg odom · 3× depth</text>
+</g>
+<g><rect class="node-box" x="96" y="94" width="156" height="68" rx="9"/>
+<text class="node-title" x="174" y="125" text-anchor="middle">RKO-LIO</text>
+<text class="node-detail" x="174" y="141" text-anchor="middle">Odometry at 10 Hz</text>
+</g>
+<g><rect class="node-box" x="96" y="180" width="156" height="68" rx="9"/>
+<text class="node-title" x="174" y="211" text-anchor="middle">Map localizer</text>
+<text class="node-detail" x="174" y="227" text-anchor="middle">2–5 Hz on signed C-24</text>
+</g>
+<g><rect class="node-box node-open" x="96" y="266" width="156" height="68" rx="9"/>
+<text class="node-title" x="174" y="297" text-anchor="middle">Correction rules</text>
+<text class="node-detail" x="174" y="313" text-anchor="middle">Jump + accumulation</text>
+</g>
+<g><rect class="node-box node-accent" x="96" y="352" width="156" height="68" rx="9"/>
+<text class="node-title" x="174" y="383" text-anchor="middle">Integrity monitor</text>
+<text class="node-detail" x="174" y="399" text-anchor="middle">3 independent checks</text>
+</g>
+<g><rect class="node-box node-accent" x="96" y="438" width="156" height="68" rx="9"/>
+<text class="node-title" x="174" y="469" text-anchor="middle">C-01 at 10 Hz</text>
+<text class="node-detail" x="174" y="485" text-anchor="middle">Pose, σ, state, level</text>
+</g>
+<g><rect class="node-box" x="15" y="524" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="555" text-anchor="middle">R-3 Navigation</text>
+<text class="node-detail" x="89.5" y="571" text-anchor="middle">Inflated margin</text>
+</g>
+<g><rect class="node-box node-accent" x="15" y="610" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="641" text-anchor="middle">R-8 Gate</text>
+<text class="node-detail" x="89.5" y="657" text-anchor="middle">Allow, slow or stop</text>
+</g>
+<g><rect class="node-box" x="15" y="696" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="727" text-anchor="middle">PC1 Locomotion</text>
+<text class="node-detail" x="89.5" y="743" text-anchor="middle">Gated through R-1</text>
+</g>
+<g><rect class="node-box" x="184" y="524" width="149" height="68" rx="9"/>
+<text class="node-title" x="258.5" y="555" text-anchor="middle">Perception pins</text>
+<text class="node-detail" x="258.5" y="571" text-anchor="middle">Pose at mid-exposure</text>
+</g>
+<g><rect class="node-box" x="184" y="610" width="149" height="68" rx="9"/>
+<text class="node-title" x="258.5" y="641" text-anchor="middle">Review queue</text>
+<text class="node-detail" x="258.5" y="657" text-anchor="middle">Merge M1–M6</text>
+</g>
+</svg></div><figcaption>During a dispute, C-01 publishes the odometry position as operative and carries the disputed correction separately. Navigation, safety and pins use that operative position.</figcaption></figure>
+</section>
+<section class="module" id="integrity"><h3>Integrity state machine</h3>
+<figure aria-label="Integrity states selected by the monitor as its checks are re-evaluated">
+<div class="state-evaluator"><strong>Integrity monitor re-evaluates the checks</strong><p>Landmarks · Correction consistency · Leg vs LiDAR odometry, including 300 ms freshness</p></div>
+<svg class="state-bus" viewBox="0 0 800 33" preserveAspectRatio="none" role="img" aria-label="The check results select the OK, Degraded, Untrusted or Lost state">
+  <path d="M400 0 V14 M100 14 H700 M100 14 V31 M300 14 V31 M500 14 V31 M700 14 V31"/>
+  <path d="M96 26 L100 31 L104 26 M296 26 L300 31 L304 26 M496 26 L500 31 L504 26 M696 26 L700 31 L704 26"/>
+</svg><div class="state-grid">
+<div class="state ok"><h4>OK</h4><dl><dt>Trigger</dt><dd>All checks pass.</dd><dt>Action</dt><dd>Use normal speed caps.</dd></dl></div>
+<div class="state degraded"><h4>Degraded</h4><dl><dt>Trigger</dt><dd>One check fails or the sum-of-corrections limit is exceeded.</dd><dt>Action</dt><dd>Slow, add the integrity term to the margin and seek the next landmark. Auto-resume requires odometry continuity and monitor OK.</dd></dl></div>
+<div class="state untrusted"><h4>Untrusted</h4><dl><dt>Trigger</dt><dd>Two independent checks fail, landmarks share an offset, net correction exceeds its limit or a dispute exceeds half a bay pitch.</dd><dt>Action</dt><dd>Stop and hold. Landmark confirmation required.</dd></dl></div>
+<div class="state lost"><h4>Lost</h4><dl><dt>Trigger</dt><dd>Localizer fails or reports a fix on another level without traversing a mapped connector.</dd><dt>Action</dt><dd>Stop and run the relocalization protocol.</dd></dl></div>
+</div><figcaption>A single correction &gt;0.3 m or &gt;5° is untrusted until resolved. Over a 10 m window, net correction &gt;0.3 m or &gt;5° is untrusted and sum &gt;0.6 m is degraded.</figcaption></figure></section>
+<section class="module" id="boot"><h3>Boot and position confirmation</h3>
+<figure><div class="diagram-surface"><svg class="graph diagram-desktop" viewBox="0 0 1062 180" role="img" aria-label="Boot and position confirmation. Power on, seed the scan match, stand and turn only in a painted circle or shelter, confirm with a surveyed tag or two island markers, then run A4. If a full turn cannot confirm the position, the steward walks the robot to the nearest island for confirmation.">
+<defs><marker id="boot-desktop-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path class="arrowhead" d="M0 0 L8 4 L0 8 Z"/></marker></defs>
+<path class="connector" d="M204 44 L237 44" marker-end="url(#boot-desktop-arrow)"/>
+<path class="connector" d="M411 44 L444 44" marker-end="url(#boot-desktop-arrow)"/>
+<path class="connector" d="M618 44 L651 44" marker-end="url(#boot-desktop-arrow)"/>
+<path class="connector" d="M825 44 L858 44" marker-end="url(#boot-desktop-arrow)"/>
+<path class="connector" d="M531 78 L531 102" marker-end="url(#boot-desktop-arrow)"/>
+<path class="connector" d="M618 136 L738 136 L738 78" marker-end="url(#boot-desktop-arrow)"/>
+<g><rect class="node-box" x="30" y="10" width="174" height="68" rx="9"/>
+<text class="node-title" x="117" y="41" text-anchor="middle">Power on</text>
+<text class="node-detail" x="117" y="57" text-anchor="middle">Start position check</text>
+</g>
+<g><rect class="node-box" x="237" y="10" width="174" height="68" rx="9"/>
+<text class="node-title" x="324" y="41" text-anchor="middle">Seed hypothesis</text>
+<text class="node-detail" x="324" y="57" text-anchor="middle">Saved pose is a seed</text>
+</g>
+<g><rect class="node-box node-open" x="444" y="10" width="174" height="68" rx="9"/>
+<text class="node-title" x="531" y="33" text-anchor="middle">Stand / turn only</text>
+<text class="node-detail" x="531" y="49" text-anchor="middle">Painted circle</text>
+<text class="node-detail" x="531" y="65" text-anchor="middle">or shelter</text>
+</g>
+<g><rect class="node-box node-accent" x="651" y="10" width="174" height="68" rx="9"/>
+<text class="node-title" x="738" y="33" text-anchor="middle">Confirmed</text>
+<text class="node-detail" x="738" y="49" text-anchor="middle">Scan match</text>
+<text class="node-detail" x="738" y="65" text-anchor="middle">+ landmark</text>
+</g>
+<g><rect class="node-box" x="858" y="10" width="174" height="68" rx="9"/>
+<text class="node-title" x="945" y="41" text-anchor="middle">Start checklist</text>
+<text class="node-detail" x="945" y="57" text-anchor="middle">Pass all A4 checks</text>
+</g>
+<g><rect class="node-box node-open" x="444" y="102" width="174" height="68" rx="9"/>
+<text class="node-title" x="531" y="125" text-anchor="middle">Ask a steward</text>
+<text class="node-detail" x="531" y="141" text-anchor="middle">Full turn, no match</text>
+<text class="node-detail" x="531" y="157" text-anchor="middle">Walk to an island</text>
+</g>
+</svg><svg class="graph diagram-mobile" viewBox="0 0 348 447" role="img" aria-label="Boot and position confirmation. Power on, seed the scan match, stand and turn only in a painted circle or shelter, confirm with a surveyed tag or two island markers, then run A4. If a full turn cannot confirm the position, the steward walks the robot to the nearest island for confirmation.">
+<defs><marker id="boot-mobile-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path class="arrowhead" d="M0 0 L8 4 L0 8 Z"/></marker></defs>
+<path class="connector" d="M89.5 76 L89.5 98" marker-end="url(#boot-mobile-arrow)"/>
+<path class="connector" d="M89.5 166 L89.5 188" marker-end="url(#boot-mobile-arrow)"/>
+<path class="connector" d="M89.5 256 L89.5 278" marker-end="url(#boot-mobile-arrow)"/>
+<path class="connector" d="M89.5 346 L89.5 368" marker-end="url(#boot-mobile-arrow)"/>
+<path class="connector" d="M164 222 L182 222" marker-end="url(#boot-mobile-arrow)"/>
+<path class="connector" d="M256.5 256 L256.5 312 L164 312" marker-end="url(#boot-mobile-arrow)"/>
+<g><rect class="node-box" x="15" y="8" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="39" text-anchor="middle">Power on</text>
+<text class="node-detail" x="89.5" y="55" text-anchor="middle">Start position check</text>
+</g>
+<g><rect class="node-box" x="15" y="98" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="129" text-anchor="middle">Seed hypothesis</text>
+<text class="node-detail" x="89.5" y="145" text-anchor="middle">Saved pose is a seed</text>
+</g>
+<g><rect class="node-box node-open" x="15" y="188" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="211" text-anchor="middle">Stand / turn only</text>
+<text class="node-detail" x="89.5" y="227" text-anchor="middle">Painted circle</text>
+<text class="node-detail" x="89.5" y="243" text-anchor="middle">or shelter</text>
+</g>
+<g><rect class="node-box node-open" x="182" y="188" width="149" height="68" rx="9"/>
+<text class="node-title" x="256.5" y="211" text-anchor="middle">Ask a steward</text>
+<text class="node-detail" x="256.5" y="227" text-anchor="middle">Full turn, no match</text>
+<text class="node-detail" x="256.5" y="243" text-anchor="middle">Walk to an island</text>
+</g>
+<g><rect class="node-box node-accent" x="15" y="278" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="301" text-anchor="middle">Confirmed</text>
+<text class="node-detail" x="89.5" y="317" text-anchor="middle">Scan match</text>
+<text class="node-detail" x="89.5" y="333" text-anchor="middle">+ landmark</text>
+</g>
+<g><rect class="node-box" x="15" y="368" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="399" text-anchor="middle">Start checklist</text>
+<text class="node-detail" x="89.5" y="415" text-anchor="middle">Pass all A4 checks</text>
+</g>
+</svg></div><figcaption>A surveyed tag must agree in ID and within 0.15 m, or two markers of an island must confirm. Any e-stop or fall forces a cold start.</figcaption></figure>
+</section>
+<div class="split">
+<section class="module" id="corrections"><h3>Disputed-correction ladder</h3>
+<ol class="ladder">
+<li class="accent"><strong>≤1 m</strong>Consistency over ≥5 m within 0.1 m and a passing leg-vs-LiDAR check, or a landmark.</li>
+<li class="degraded"><strong>1 m to half a bay pitch</strong>Landmark only. Degraded, limp speed to the next landmark.</li>
+<li class="untrusted"><strong>&gt;Half a bay pitch</strong>Untrusted immediately.</li>
+<li class="untrusted"><strong>Any size past the drift budget</strong>Untrusted.</li>
+</ol></section>
+<section class="module" id="stops"><h3>Stops and restarts</h3>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Stop cause</th>
+<th scope="col">Restart by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Person/obstacle in near zone</td>
+<td>Automatic when clear N s</td>
+</tr>
+<tr>
+<td>Localization degraded / stale sensor</td>
+<td>Automatic <strong>only if odometry continuity held + monitor OK <span class="chip fix">[fix]</span></strong>, else a person</td>
+</tr>
+<tr>
+<td>Untrusted position <span class="chip fix">[fix]</span></td>
+<td>Landmark confirmation (automatic if seen), else a person</td>
+</tr>
+<tr>
+<td>Inside keep-out / unsigned versions</td>
+<td>Person (on site or remote, primary channel)</td>
+</tr>
+<tr>
+<td>Fall without collision</td>
+<td>Self-check + remote confirmation after video review</td>
+</tr>
+<tr>
+<td>Collision, supervisor fault</td>
+<td>Person on site, inspection checklist</td>
+</tr>
+<tr>
+<td>Handheld used / paused</td>
+<td>Person, full start checklist</td>
+</tr>
+<tr>
+<td>PC1 state stream silent 300 ms <span class="chip fix">[fix]</span></td>
+<td>Mission aborted + alert</td>
+</tr>
+<tr>
+<td>Both links lost ≥600 s</td>
+<td>Finish the current station, return to dock, resume on reconnect</td>
+</tr>
+</tbody>
+</table></div>
+
+</section>
+</div></section>
+<section class="panel" id="issues" role="tabpanel" aria-labelledby="tab-issues" tabindex="0" hidden>
+<header class="panel-heading"><h2>Issues</h2><p>The review rates severity by consequence and cost to fix later.</p>
+<nav class="section-links" aria-label="Jump to a section"><a href="#root">Root cause</a><a href="#issue-register">Issue register</a><a href="#heat">Severity by area</a><a href="#invariants">Invariants</a><a href="#risk">Top five risks</a></nav>
+</header>
+<section class="module" id="root"><h3>The confident wrong pose</h3>
+<figure><div class="diagram-surface"><svg class="graph diagram-desktop" viewBox="0 0 1062 190" role="img" aria-label="Confident wrong pose. Identical bays, slow drift or a bad cold start produce high localization quality and small sigma at the wrong pose. The margin stays small and R-8 checks the footprint at the wrong place. With Unitree obstacle stop off in SDK control the robot can enter a zone. Acceptance using the same pose still reports zero violations.">
+<defs><marker id="root-desktop-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path class="arrowhead" d="M0 0 L8 4 L0 8 Z"/></marker></defs>
+<path class="connector" d="M204 44 L237 44" marker-end="url(#root-desktop-arrow)"/>
+<path class="connector" d="M411 44 L444 44" marker-end="url(#root-desktop-arrow)"/>
+<path class="connector" d="M618 44 L651 44" marker-end="url(#root-desktop-arrow)"/>
+<path class="connector" d="M825 44 L858 44" marker-end="url(#root-desktop-arrow)"/>
+<path class="connector" d="M945 106 L945 78" marker-end="url(#root-desktop-arrow)"/>
+<path class="connector" d="M204 140 L237 140" marker-end="url(#root-desktop-arrow)"/>
+<path class="connector" d="M324 78 L324 106" marker-end="url(#root-desktop-arrow)"/>
+<g><rect class="node-box" x="30" y="10" width="174" height="68" rx="9"/>
+<text class="node-title" x="117" y="33" text-anchor="middle">Ambiguous start</text>
+<text class="node-detail" x="117" y="49" text-anchor="middle">Identical bays, drift</text>
+<text class="node-detail" x="117" y="65" text-anchor="middle">or bad cold start</text>
+</g>
+<g><rect class="node-box node-open" x="237" y="10" width="174" height="68" rx="9"/>
+<text class="node-title" x="324" y="33" text-anchor="middle">Wrong pose</text>
+<text class="node-detail" x="324" y="49" text-anchor="middle">High loc_quality</text>
+<text class="node-detail" x="324" y="65" text-anchor="middle">Small σ</text>
+</g>
+<g><rect class="node-box" x="444" y="10" width="174" height="68" rx="9"/>
+<text class="node-title" x="531" y="41" text-anchor="middle">Small margin</text>
+<text class="node-detail" x="531" y="57" text-anchor="middle">0.5 m + 2σ</text>
+</g>
+<g><rect class="node-box node-open" x="651" y="10" width="174" height="68" rx="9"/>
+<text class="node-title" x="738" y="33" text-anchor="middle">R-8 gate check</text>
+<text class="node-detail" x="738" y="49" text-anchor="middle">Footprint against</text>
+<text class="node-detail" x="738" y="65" text-anchor="middle">the wrong pose</text>
+</g>
+<g><rect class="node-box node-broken" x="858" y="10" width="174" height="68" rx="9"/>
+<text class="node-title" x="945" y="33" text-anchor="middle">Zone entry</text>
+<text class="node-detail" x="945" y="49" text-anchor="middle">Excavation / crane</text>
+<text class="node-detail" x="945" y="65" text-anchor="middle">All checks say OK</text>
+</g>
+<g><rect class="node-box" x="30" y="106" width="174" height="68" rx="9"/>
+<text class="node-title" x="117" y="137" text-anchor="middle">Acceptance</text>
+<text class="node-detail" x="117" y="153" text-anchor="middle">Uses robot’s own pose</text>
+</g>
+<g><rect class="node-box node-broken" x="237" y="106" width="174" height="68" rx="9"/>
+<text class="node-title" x="324" y="137" text-anchor="middle">Tests pass</text>
+<text class="node-detail" x="324" y="153" text-anchor="middle">0 counted violations</text>
+</g>
+<g><rect class="node-box" x="858" y="106" width="174" height="68" rx="9"/>
+<text class="node-title" x="945" y="129" text-anchor="middle">SDK control</text>
+<text class="node-detail" x="945" y="145" text-anchor="middle">Vendor obstacle</text>
+<text class="node-detail" x="945" y="161" text-anchor="middle">stop off</text>
+</g>
+</svg><svg class="graph diagram-mobile" viewBox="0 0 348 447" role="img" aria-label="Confident wrong pose. Identical bays, slow drift or a bad cold start produce high localization quality and small sigma at the wrong pose. The margin stays small and R-8 checks the footprint at the wrong place. With Unitree obstacle stop off in SDK control the robot can enter a zone. Acceptance using the same pose still reports zero violations.">
+<defs><marker id="root-mobile-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path class="arrowhead" d="M0 0 L8 4 L0 8 Z"/></marker></defs>
+<path class="connector" d="M89.5 76 L89.5 98" marker-end="url(#root-mobile-arrow)"/>
+<path class="connector" d="M89.5 166 L89.5 188" marker-end="url(#root-mobile-arrow)"/>
+<path class="connector" d="M89.5 256 L89.5 278" marker-end="url(#root-mobile-arrow)"/>
+<path class="connector" d="M89.5 346 L89.5 368" marker-end="url(#root-mobile-arrow)"/>
+<path class="connector" d="M182 402 L164 402" marker-end="url(#root-mobile-arrow)"/>
+<path class="connector" d="M256.5 76 L256.5 98" marker-end="url(#root-mobile-arrow)"/>
+<path class="connector" d="M164 132 L182 132" marker-end="url(#root-mobile-arrow)"/>
+<g><rect class="node-box" x="15" y="8" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="31" text-anchor="middle">Ambiguous start</text>
+<text class="node-detail" x="89.5" y="47" text-anchor="middle">Identical bays, drift</text>
+<text class="node-detail" x="89.5" y="63" text-anchor="middle">or bad cold start</text>
+</g>
+<g><rect class="node-box node-open" x="15" y="98" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="121" text-anchor="middle">Wrong pose</text>
+<text class="node-detail" x="89.5" y="137" text-anchor="middle">High loc_quality</text>
+<text class="node-detail" x="89.5" y="153" text-anchor="middle">Small σ</text>
+</g>
+<g><rect class="node-box" x="15" y="188" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="219" text-anchor="middle">Small margin</text>
+<text class="node-detail" x="89.5" y="235" text-anchor="middle">0.5 m + 2σ</text>
+</g>
+<g><rect class="node-box node-open" x="15" y="278" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="301" text-anchor="middle">R-8 gate check</text>
+<text class="node-detail" x="89.5" y="317" text-anchor="middle">Footprint against</text>
+<text class="node-detail" x="89.5" y="333" text-anchor="middle">the wrong pose</text>
+</g>
+<g><rect class="node-box node-broken" x="15" y="368" width="149" height="68" rx="9"/>
+<text class="node-title" x="89.5" y="391" text-anchor="middle">Zone entry</text>
+<text class="node-detail" x="89.5" y="407" text-anchor="middle">Excavation / crane</text>
+<text class="node-detail" x="89.5" y="423" text-anchor="middle">All checks say OK</text>
+</g>
+<g><rect class="node-box" x="182" y="8" width="149" height="68" rx="9"/>
+<text class="node-title" x="256.5" y="39" text-anchor="middle">Acceptance</text>
+<text class="node-detail" x="256.5" y="55" text-anchor="middle">Uses robot’s own pose</text>
+</g>
+<g><rect class="node-box node-broken" x="182" y="98" width="149" height="68" rx="9"/>
+<text class="node-title" x="256.5" y="129" text-anchor="middle">Tests pass</text>
+<text class="node-detail" x="256.5" y="145" text-anchor="middle">0 counted violations</text>
+</g>
+<g><rect class="node-box" x="182" y="368" width="149" height="68" rx="9"/>
+<text class="node-title" x="256.5" y="391" text-anchor="middle">SDK control</text>
+<text class="node-detail" x="256.5" y="407" text-anchor="middle">Vendor obstacle</text>
+<text class="node-detail" x="256.5" y="423" text-anchor="middle">stop off</text>
+</g>
+</svg></div><figcaption>Under SDK control, Unitree’s obstacle stop and stair perception are off. The hardware e-stop sits behind the software stop path.</figcaption></figure>
+</section>
+<section class="module" id="issue-register"><h3>Issue register</h3>
+<div class="filters">
+<label for="severity">Severity<select id="severity"><option value="">All severities</option><option>Critical</option><option>High</option><option>Medium</option></select></label>
+<label for="area">Area<select id="area"><option value="">All areas</option><option>Localization integrity</option><option>Localization</option><option>Safety margin</option><option>Start / restart</option><option>Landmarks</option><option>Perception → drawing</option><option>Semantic map</option><option>Platform trust</option><option>Verification</option><option>Motion safety</option><option>Platform</option><option>Map lifecycle</option><option>Operations</option></select></label>
+</div><p class="filter-count" id="issue-count" role="status">15 of 15 issues</p>
+<div class="cards entry-list" id="issue-list">
+<details class="entry issue" data-severity="Critical" data-area="Localization integrity" id="iss-01">
+<summary><span class="entry-id">ISS-01</span> <span class="entry-title">Confident-but-wrong position is invisible</span>
+<span class="entry-meta"><span class="chip critical">Critical</span><span class="chip broken">Broken</span><span>Localization integrity</span></span></summary>
+<div class="entry-body"><dl>
+<div><dt>Mechanism</dt><dd>Identical bays can produce equally good scan matches. Sub-threshold corrections are never accumulated, the jump rule has no prior at cold start, and a stable wrong match can pass the 5 s resume check. A motion-side hang may show up only as a growing odometry timestamp gap.</dd></div>
+<div><dt>Consequence</dt><dd>The confidence and σ reported by the same scan match hide a wrong position near people and keep-outs.</dd></div>
+</dl><p><a class="cross-link" href="#sol-01">Open SOL-01</a></p></div></details>
+<details class="entry issue" data-severity="High" data-area="Localization" id="iss-02">
+<summary><span class="entry-id">ISS-02</span> <span class="entry-title">Live localizer and prior-map gating have holes</span>
+<span class="entry-meta"><span class="chip high">High</span><span class="chip uncertain">Cannot tell (direction sound)</span><span>Localization</span></span></summary>
+<div class="entry-body"><dl>
+<div><dt>Mechanism</dt><dd>The jump rule holds a real slip correction for five outputs while odometry drifts. Small corrections can accumulate unnoticed. A dense prior adds another registration and signed map lineage. Unitree relocalization shares the same geometry, and a PC2 reinstall may drop sensor publishers.</dd></div>
+<div><dt>Consequence</dt><dd>A bad registration can become a confident live error. R-8 is asked to check two positions while C-01 carries one, and needed sensor topics may disappear.</dd></div>
+</dl><p><a class="cross-link" href="#sol-02">Open SOL-02</a></p></div></details>
+<details class="entry issue" data-severity="Critical" data-area="Safety margin" id="iss-03">
+<summary><span class="entry-id">ISS-03</span> <span class="entry-title">Keep-out margin trusts the localizer&#x27;s own σ</span>
+<span class="entry-meta"><span class="chip critical">Critical</span><span class="chip broken">Broken</span><span>Safety margin</span></span></summary>
+<div class="entry-body"><dl>
+<div><dt>Mechanism</dt><dd>A wrong pose can keep σ small. The margin lacks stopping distance, latency, ramp pitch and a defined footprint. PC1 keeps the last speed after a PC2 crash for an undisclosed timeout. Acceptance counts violations against the robot pose.</dd></div>
+<div><dt>Consequence</dt><dd>Keep-outs can pass acceptance and fail on site.</dd></div>
+</dl><p><a class="cross-link" href="#sol-03">Open SOL-03</a></p></div></details>
+<details class="entry issue" data-severity="Critical" data-area="Start / restart" id="iss-04">
+<summary><span class="entry-id">ISS-04</span> <span class="entry-title">Position at power-on can be one bay off</span>
+<span class="entry-meta"><span class="chip critical">Critical</span><span class="chip broken">Broken</span><span>Start / restart</span></span></summary>
+<div class="entry-body"><dl>
+<div><dt>Mechanism</dt><dd>A plausible wrong-bay scan match passes the start checklist. The saved pose can be wrong after a swap, safe park or fall. Cold starts have no jump check, and a turn can sweep through unchecked ground.</dd></div>
+<div><dt>Consequence</dt><dd>The robot can start a patrol one bay off and enforce zones in the wrong place. A fix can also jump levels without traversing a connector.</dd></div>
+</dl><p><a class="cross-link" href="#sol-04">Open SOL-04</a></p></div></details>
+<details class="entry issue" data-severity="High" data-area="Landmarks" id="iss-05">
+<summary><span class="entry-id">ISS-05</span> <span class="entry-title">Markers on a changing floor: wrong bay vs moved marker</span>
+<span class="entry-meta"><span class="chip high">High</span><span class="chip uncertain">One rule missing</span><span>Landmarks</span></span></summary>
+<div class="entry-body"><dl>
+<div><dt>Mechanism</dt><dd>A wrong-bay localizer still agrees with the map, so a good marker may look moved. The drift rule lacks a defined measurement and area scope. Stock and materials move at floor level.</dd></div>
+<div><dt>Consequence</dt><dd>Quarantining the good marker removes the check that could reveal the wrong bay. Floor-level content can make the map stale.</dd></div>
+</dl><p><a class="cross-link" href="#sol-05">Open SOL-05</a></p></div></details>
+<details class="entry issue" data-severity="Medium" data-area="Perception → drawing" id="iss-06">
+<summary><span class="entry-id">ISS-06</span> <span class="entry-title">Pin placement from a walking body</span>
+<span class="entry-meta"><span class="chip medium">Medium</span><span class="chip uncertain">Cannot tell (fields undefined)</span><span>Perception → drawing</span></span></summary>
+<div class="entry-body"><dl>
+<div><dt>Mechanism</dt><dd>Walking pitch, low-rate pose references and rolling-shutter colour shift the observation in time. Camera reseating is untraceable without a calibration version. Head-camera capture timing is unknown.</dd></div>
+<div><dt>Consequence</dt><dd>Pins can land a bay off or merge wrongly, weakening reviewer trust.</dd></div>
+</dl><p><a class="cross-link" href="#sol-06">Open SOL-06</a></p></div></details>
+<details class="entry issue" data-severity="Medium" data-area="Semantic map" id="iss-07">
+<summary><span class="entry-id">ISS-07</span> <span class="entry-title">Merge rules join separate hazards; pins not re-projected</span>
+<span class="entry-meta"><span class="chip medium">Medium</span><span class="chip broken">Broken (2 places)</span><span>Semantic map</span></span></summary>
+<div class="entry-body"><dl>
+<div><dt>Mechanism</dt><dd>Uncapped σ inflation, tracker ID switches and point-radius merging can join distinct hazards or split line hazards. A pin can inherit the wrong floor, and pins lack frame and map versions for re-projection.</dd></div>
+<div><dt>Consequence</dt><dd>One fix and one absence pass can resolve two separate hazards. Existing pins stay in the old frame after a frame change.</dd></div>
+</dl><p><a class="cross-link" href="#sol-07">Open SOL-07</a></p></div></details>
+<details class="entry issue" data-severity="Critical" data-area="Platform trust" id="iss-08">
+<summary><span class="entry-id">ISS-08</span> <span class="entry-title">Vendor body: command paths, stops, cloud, radios</span>
+<span class="entry-meta"><span class="chip critical">Critical</span><span class="chip uncertain">Cannot tell</span><span>Platform trust</span></span></summary>
+<div class="entry-body"><dl>
+<div><dt>Mechanism</dt><dd>PC1 accepts unauthenticated LAN commands. The handheld has top authority. The command-loss timeout is undisclosed, e-stop cut-wire behavior is unresolved, and cloud, OTA and radio paths matter. Default motion handover and queued DDS commands can lurch.</dd></div>
+<div><dt>Consequence</dt><dd>Motion can bypass R-8. A PC2 crash can leave an unmeasured walk-on distance, and a stall or overlapping handover can cause a lurch.</dd></div>
+</dl><p><a class="cross-link" href="#sol-08">Open SOL-08</a></p></div></details>
+<details class="entry issue" data-severity="High" data-area="Verification" id="iss-09">
+<summary><span class="entry-id">ISS-09</span> <span class="entry-title">Localization not in replay tests</span>
+<span class="entry-meta"><span class="chip high">High</span><span class="chip broken">Broken</span><span>Verification</span></span></summary>
+<div class="entry-body"><dl>
+<div><dt>Mechanism</dt><dd>Replay covers perception and merging. It leaves out integrity, jumps, start confirmation and marker rules.</dd></div>
+<div><dt>Consequence</dt><dd>These localization rules are first exercised on the real robot near people. Thresholds and CPU fit remain unknown until field work.</dd></div>
+</dl><p><a class="cross-link" href="#sol-09">Open SOL-09</a></p></div></details>
+<details class="entry issue" data-severity="High" data-area="Motion safety" id="iss-10">
+<summary><span class="entry-id">ISS-10</span> <span class="entry-title">Blind behind the robot (low obstacles, openings)</span>
+<span class="entry-meta"><span class="chip high">High</span><span class="chip broken">Broken</span><span>Motion safety</span></span></summary>
+<div class="entry-body"><dl>
+<div><dt>Mechanism</dt><dd>No rear depth camera. With the Mid-360 at about 0.55 m and a lowest beam of −7°, it first reaches the floor about 4.5 m away. A payload or cage can mask the rear view.</dd></div>
+<div><dt>Consequence</dt><dd>Pallets, rebar, cable drums and openings can be invisible during reverse, turns or a dock back-off.</dd></div>
+</dl><p><a class="cross-link" href="#sol-10">Open SOL-10</a></p></div></details>
+<details class="entry issue" data-severity="Critical" data-area="Motion safety" id="iss-11">
+<summary><span class="entry-id">ISS-11</span> <span class="entry-title">Drop-offs and down-stairs ahead not detected</span>
+<span class="entry-meta"><span class="chip critical">Critical</span><span class="chip broken">Broken</span><span>Motion safety</span></span></summary>
+<div class="entry-body"><dl>
+<div><dt>Mechanism</dt><dd>SDK control bypasses vendor perception. There is a front depth blind strip of about 0.9 m. Wet or glossy surfaces may return too little depth, and a cover can look like floor.</dd></div>
+<div><dt>Consequence</dt><dd>An unmapped opening can go undetected. Geometry alone cannot clear a covered opening.</dd></div>
+</dl><p><a class="cross-link" href="#sol-11">Open SOL-11</a></p></div></details>
+<details class="entry issue" data-severity="High" data-area="Motion safety" id="iss-12">
+<summary><span class="entry-id">ISS-12</span> <span class="entry-title">Stairs without terrain perception</span>
+<span class="entry-meta"><span class="chip high">High</span><span class="chip broken">Broken</span><span>Motion safety</span></span></summary>
+<div class="entry-body"><dl>
+<div><dt>Mechanism</dt><dd>SDK climb gait lacks vendor stair perception. The handheld bypasses R-8. Down-stairs look like missing floor to a drop-off check.</dd></div>
+<div><dt>Consequence</dt><dd>Damping or e-stop can drop the body on the stair.</dd></div>
+</dl><p><a class="cross-link" href="#sol-12">Open SOL-12</a></p></div></details>
+<details class="entry issue" data-severity="High" data-area="Platform" id="iss-13">
+<summary><span class="entry-id">ISS-13</span> <span class="entry-title">Compute budget may not fit on the Orin NX</span>
+<span class="entry-meta"><span class="chip high">High</span><span class="chip uncertain">Cannot tell</span><span>Platform</span></span></summary>
+<div class="entry-body"><dl>
+<div><dt>Mechanism</dt><dd>The estimate reaches 5.5 cores against 4 reserved before drivers added by the reinstall.</dd></div>
+<div><dt>Consequence</dt><dd>At 50 °C, late or stale poses cause stops or late stops.</dd></div>
+</dl><p><a class="cross-link" href="#sol-13">Open SOL-13</a></p></div></details>
+<details class="entry issue" data-severity="High" data-area="Map lifecycle" id="iss-14">
+<summary><span class="entry-id">ISS-14</span> <span class="entry-title">Re-mapping a live floor in Mapping mode</span>
+<span class="entry-meta"><span class="chip high">High</span><span class="chip broken">Broken</span><span>Map lifecycle</span></span></summary>
+<div class="entry-body"><dl>
+<div><dt>Mechanism</dt><dd>Mapping mode disables keep-out-inside, stale-version and localization-floor checks for unmapped floors.</dd></div>
+<div><dt>Consequence</dt><dd>Re-mapping a live floor in that mode removes keep-out enforcement around zones and people.</dd></div>
+</dl><p><a class="cross-link" href="#sol-14">Open SOL-14</a></p></div></details>
+<details class="entry issue" data-severity="High" data-area="Operations" id="iss-15">
+<summary><span class="entry-id">ISS-15</span> <span class="entry-title">Operability: false stops, no on-site technician</span>
+<span class="entry-meta"><span class="chip high">High</span><span class="chip uncertain">Risk</span><span>Operations</span></span></summary>
+<div class="entry-body"><dl>
+<div><dt>Mechanism</dt><dd>False stops and unconfirmed starts accumulate. There is no on-site robot technician, false-stop target or feedback loop.</dd></div>
+<div><dt>Consequence</dt><dd>Each event can become a call to the platform team, and the site team may shelve the pilot.</dd></div>
+</dl><p><a class="cross-link" href="#sol-15">Open SOL-15</a></p></div></details>
+</div></section>
+<div class="split">
+<section class="module" id="heat"><h3>Severity × area</h3>
+<div class="table-box"><table class="heat"><thead><tr><th scope="col">Area</th><th scope="col">Critical</th><th scope="col">High</th><th scope="col">Medium</th></tr></thead><tbody>
+<tr><th scope="row">Localization integrity</th><td><span class="chip populated critical">1</span></td><td><span class="chip empty">0</span></td><td><span class="chip empty">0</span></td></tr>
+<tr><th scope="row">Localization</th><td><span class="chip empty">0</span></td><td><span class="chip populated high">1</span></td><td><span class="chip empty">0</span></td></tr>
+<tr><th scope="row">Safety margin</th><td><span class="chip populated critical">1</span></td><td><span class="chip empty">0</span></td><td><span class="chip empty">0</span></td></tr>
+<tr><th scope="row">Start / restart</th><td><span class="chip populated critical">1</span></td><td><span class="chip empty">0</span></td><td><span class="chip empty">0</span></td></tr>
+<tr><th scope="row">Landmarks</th><td><span class="chip empty">0</span></td><td><span class="chip populated high">1</span></td><td><span class="chip empty">0</span></td></tr>
+<tr><th scope="row">Perception → drawing</th><td><span class="chip empty">0</span></td><td><span class="chip empty">0</span></td><td><span class="chip populated medium">1</span></td></tr>
+<tr><th scope="row">Semantic map</th><td><span class="chip empty">0</span></td><td><span class="chip empty">0</span></td><td><span class="chip populated medium">1</span></td></tr>
+<tr><th scope="row">Platform trust</th><td><span class="chip populated critical">1</span></td><td><span class="chip empty">0</span></td><td><span class="chip empty">0</span></td></tr>
+<tr><th scope="row">Verification</th><td><span class="chip empty">0</span></td><td><span class="chip populated high">1</span></td><td><span class="chip empty">0</span></td></tr>
+<tr><th scope="row">Motion safety</th><td><span class="chip populated critical">1</span></td><td><span class="chip populated high">2</span></td><td><span class="chip empty">0</span></td></tr>
+<tr><th scope="row">Platform</th><td><span class="chip empty">0</span></td><td><span class="chip populated high">1</span></td><td><span class="chip empty">0</span></td></tr>
+<tr><th scope="row">Map lifecycle</th><td><span class="chip empty">0</span></td><td><span class="chip populated high">1</span></td><td><span class="chip empty">0</span></td></tr>
+<tr><th scope="row">Operations</th><td><span class="chip empty">0</span></td><td><span class="chip populated high">1</span></td><td><span class="chip empty">0</span></td></tr>
+<tr><th scope="row">Total</th><td><span class="chip populated critical">5</span></td><td><span class="chip populated high">8</span></td><td><span class="chip populated medium">2</span></td></tr>
+</tbody></table></div>
+</section>
+<section class="module" id="invariants"><h3>Invariant verdicts</h3>
+<div class="table-box"><table class=""><thead><tr><th scope="col">Invariant</th><th scope="col">Verdict</th><th scope="col">Reason</th></tr></thead><tbody>
+<tr><th scope="row">I1 Safety stop and keep-outs robot-local</th><td><span class="chip broken">Broken in effect</span></td><td>Enforced locally, but against a possibly confident-wrong pose; Mapping-mode re-map turns `keepout_inside` off</td></tr>
+<tr><th scope="row">I2</th><td><span class="chip broken">Broken at vendor boundary</span></td><td>PC1 accepts any LAN host; handheld is top authority</td></tr>
+<tr><th scope="row">I3 Risk-reducing on any channel</th><td><span class="chip clear">Clear</span></td><td>Needs integrity rules for auto-resume and relocalizing walk</td></tr>
+<tr><th scope="row">I4 Removing/shrinking a zone guarded</th><td><span class="chip clear">Clear</span></td><td>Map retirement must be treated the same way</td></tr>
+<tr><th scope="row">I5 Only signed software runs</th><td><span class="chip clear">Clear for PC2; PC1 outside</span></td><td>OTA over Wi-Fi possible</td></tr>
+<tr><th scope="row">I6</th><td><span class="chip neutral">Not examined</span></td><td>Out of scope</td></tr>
+<tr><th scope="row">I7</th><td><span class="chip neutral">Not examined</span></td><td>Out of scope</td></tr>
+<tr><th scope="row">I8 Critical messages encrypted</th><td><span class="chip uncertain">Cannot tell</span></td><td>Outside localization scope</td></tr>
+<tr><th scope="row">I9</th><td><span class="chip neutral">Not examined</span></td><td>Out of scope</td></tr>
+<tr><th scope="row">I10</th><td><span class="chip neutral">Not examined</span></td><td>Out of scope</td></tr>
+<tr><th scope="row">I11 Keys in protected storage</th><td><span class="chip uncertain">Cannot tell</span></td><td>Depends on fTPM after reflash</td></tr>
+<tr><th scope="row">I12 R-8 never originates motion; stop on supervisor death</th><td><span class="chip broken">Broken until V-61 closes</span></td><td>Handheld bypasses R-8; PC2 crash = walk-on for unknown time</td></tr>
+</tbody></table></div>
+</section></div>
+<section class="module" id="risk"><h3>Five largest risks</h3>
+<ol class="risk-list">
+<li><span class="rank" aria-hidden="true">1</span><div><h4>Confident wrong position (wrong bay at start or after a stop)</h4><p>Add &quot;position confirmed by independent landmark&quot; to start and auto-resume; write the wrong-bay rule into DD-07 now</p></div></li>
+<li><span class="rank" aria-hidden="true">2</span><div><h4>Margin trusts the localizer&#x27;s σ; acceptance judged by the robot&#x27;s own pose</h4><p>Change acceptance tests T1/T6 to independent ground truth + confident-wrong injection, **before** writing R-8</p></div></li>
+<li><span class="rank" aria-hidden="true">3</span><div><h4>Compute does not fit 4 cores at 50 °C</h4><p>Replay a legged bag on the Orin NX kit with perception load before arrival</p></div></li>
+<li><span class="rank" aria-hidden="true">4</span><div><h4>Motion and stopping outside R-8 with no vendor backstop (handheld, open LAN, crash walk-on, blind rear, drop-offs)</h4><p>Day-0 stop tests, LAN scan, e-stop open-pins check; forward-only rules, drop-off check, stair start positions in build 1</p></div></li>
+<li><span class="rank" aria-hidden="true">5</span><div><h4>Operability: false stops, live-floor re-maps, quarantines, no technicians</h4><p>Set false-stop targets, tag every intervention, re-map-by-recording mission type, site steward</p></div></li>
+</ol></section></section>
+<section class="panel" id="solutions" role="tabpanel" aria-labelledby="tab-solutions" tabindex="0" hidden>
+<header class="panel-heading"><h2>Solutions</h2><p>Each solution answers the issue with the same ID.</p>
+<nav class="section-links" aria-label="Jump to a section"><a href="#principles">Principles</a><a href="#mapping">Issue mapping</a><a href="#margin">Measured margin</a><a href="#motion">Motion rules</a><a href="#drop-off">Drop-off check</a><a href="#effort">Effort</a><a href="#remove">Build 1 scope</a></nav>
+</header>
+<section class="module" id="principles"><h3>Design principles</h3>
+<ul class="principles"><li><strong>Independent checks</strong>Use checks that fail differently from the component they check.</li><li><strong>Rule-driven state</strong>Keep contradictions visible by identifying which check failed.</li><li><strong>One state, one operative pose</strong>The monitor owns position integrity. Navigation, safety and pins read the same state and position.</li><li><strong>Measured thresholds</strong>Start at the 99.9th percentile of nominal recordings and re-set from robot data.</li><li><strong>Physical stop-path tests</strong>Test the actual stop path, including the PC2-failure case.</li><li><strong>Build 1 scope</strong>Build the simplest version that makes the guarantee hold and defer the rest.</li></ul></section>
+<section class="module" id="mapping"><h3>Issue ↔ solution mapping</h3>
+<div class="cards entry-list">
+<details class="entry solution" id="sol-01">
+<summary><span class="entry-id">ISS-01 ↔ SOL-01</span> <span class="entry-title">Independent integrity monitor → state on C-01</span></summary>
+<div class="entry-body prose"><dl>
+<div><dt>Change</dt><dd><ul>
+<li>
+<p>a small process, separate from R-2 (so a localizer bug cannot hide itself) and from R-8 (which stays small). It runs three checks:</p>
+<ol>
+<li><strong>Landmarks:</strong> residual between predicted and observed marker positions, plus &quot;expected but not seen&quot;.</li>
+<li><strong>Correction consistency:</strong>
+<ul>
+<li>net correction over a 10 m window &gt;0.3 m / 5° → untrusted;</li>
+<li>sum of correction sizes &gt;0.6 m → degraded.</li>
+</ul>
+</li>
+<li><strong>Leg vs LiDAR odometry:</strong> divergence over the window; plus <strong>freshness</strong>, where a stream not advancing for 300 ms is a failed check. Leg odometry is used <em>only</em> as a check, never fused, so it stays independent.</li>
+</ol>
+</li>
+<li>
+<p><strong>Output:</strong> C-01 gains <code>state</code> = OK · degraded · untrusted · lost. R-8 reads the state and σ. <code>loc_quality</code> becomes one input to &quot;degraded&quot;, never the only evidence.</p>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">State</th>
+<th scope="col">Trigger</th>
+<th scope="col">R-8 / R-4 action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OK</td>
+<td>all pass</td>
+<td>normal caps</td>
+</tr>
+<tr>
+<td>Degraded</td>
+<td>any one check fails</td>
+<td>slow, margin + integrity term, seek landmark</td>
+</tr>
+<tr>
+<td>Untrusted</td>
+<td>two independent checks fail, or landmark contradiction</td>
+<td>stop and hold</td>
+</tr>
+<tr>
+<td>Lost</td>
+<td>localizer failure</td>
+<td>stop, relocalization protocol</td>
+</tr>
+</tbody>
+</table></div>
+</li>
+<li>
+<p><strong>Deliberately not a check:</strong> a second LiDAR scan matcher (e.g. Unitree's relocalization). It is fooled by the same geometry.</p>
+</li>
+<li>
+<p><strong>Operability targets:</strong></p>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Target</th>
+<th scope="col">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>False stops, weeks 1–2</td>
+<td>≤1 per patrol hour</td>
+</tr>
+<tr>
+<td>False stops, by month 3</td>
+<td>≤0.25 per patrol hour</td>
+</tr>
+<tr>
+<td>Median automatic recovery from degraded</td>
+<td>≤30 s</td>
+</tr>
+<tr>
+<td>Human interventions</td>
+<td>≤1 per patrol day</td>
+</tr>
+</tbody>
+</table></div>
+</li>
+</ul>
+</dd></div>
+<div><dt>Values</dt><dd><ul>
+<li>C-01 at <strong>10 Hz</strong>; one stale limit of <strong>300 ms</strong> for both R-8 and A-8.
+<ul>
+<li>The monitor uses <strong>under 0.3 core</strong>.</li>
+</ul>
+</li>
+</ul>
+</dd></div>
+<div><dt>Proof</dt><dd><ul>
+<li><strong>Replay with injection:</strong>
+<ul>
+<li>inject: map shifted one bay pitch; rotated map; moved marker; 1 cm/m creep; wrong saved start pose;</li>
+<li>pass: <strong>every</strong> injected confident-wrong state reaches <em>untrusted</em> before the footprint enters any zone buffer (0 missed), and false alarms are within target.</li>
+<li><strong>Field:</strong> a deliberate one-bay-off start must refuse to walk. Then a chalk-lined boundary is compared against video.</li>
+</ul>
+</li>
+</ul>
+</dd></div>
+<div><dt>Cost</dt><dd><p>3–5 pw.</p>
+</dd></div>
+<div><dt>Can wait</dt><dd><p>continuous marker fusion, degeneracy-weighted fusion, place recognition.</p>
+</dd></div>
+</dl><p><a class="cross-link" href="#iss-01">Open ISS-01</a></p></div></details>
+<details class="entry solution" id="sol-02">
+<summary><span class="entry-id">ISS-02 ↔ SOL-02</span> <span class="entry-title">Localizer and prior map</span></summary>
+<div class="entry-body prose"><dl>
+<div><dt>Change</dt><dd><ol>
+<li><strong>Prior map:</strong> build 1 localizes <strong>only on the signed robot map (C-24)</strong>. L-4 stays offline for people (3D view, change layer). Map activation happens at the dock only.</li>
+<li><strong>Jump rule:</strong> keep 4a/4b; add net and sum accumulation (SOL-01).</li>
+<li><strong>Disputed correction</strong> (one position, no contract change):
+<ul>
+<li>
+<p>C-01 publishes the <strong>odometry position as operative</strong>, with the disputed correction as a separate field.</p>
+</li>
+<li>
+<p>R-3, R-8 and pins all use it.</p>
+</li>
+<li>
+<p>How a dispute ends:</p>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Disputed correction</th>
+<th scope="col">Ends when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>≤1 m</td>
+<td>consistency over ≥5 m within 0.1 m + leg check passes, or a landmark</td>
+</tr>
+<tr>
+<td>1 m to half a pitch</td>
+<td>landmark only</td>
+</tr>
+<tr>
+<td>&gt; half a pitch</td>
+<td>untrusted immediately</td>
+</tr>
+<tr>
+<td>any size, past the drift budget</td>
+<td>untrusted</td>
+</tr>
+</tbody>
+</table></div>
+</li>
+<li>
+<p>The disputed position is logged and promoted with a correction event if confirmed.</p>
+</li>
+</ul>
+</li>
+<li><strong>CPU:</strong> odometry at 10 Hz, map localizer at 2–5 Hz. Gate the <strong>reserved group as a whole</strong> (4 cores), not localization alone.</li>
+<li><strong>Reinstall safety:</strong>
+<ul>
+<li>before wiping PC2: full image backup and a list of every topic, service and process with the robot walking;</li>
+<li>after the reinstall: the same list must reappear (except Unitree mapping and navigation);</li>
+<li>ask Unitree now for head-LiDAR and camera drivers for JetPack 6.2.</li>
+</ul>
+</li>
+</ol>
+</dd></div>
+<div><dt>Values</dt><dd><p>Odometry 10 Hz. Map localizer 2–5 Hz. Reserved group gate 4 cores.</p>
+</dd></div>
+<div><dt>Proof</dt><dd><p>keep A-1…A-9 and add to SP-02:</p>
+<ul>
+<li>(a) cold starts in the most repetitive bays, judged against surveyed plates: 0 confident wrong starts;</li>
+<li>(b) injected one-pitch offset and creep: 0 unannounced wrong fixes;</li>
+<li>(c) CPU with perception at design temperature.</li>
+</ul>
+</dd></div>
+<div><dt>Cost</dt><dd><p>1–2 pw jump rules + 1 pw re-map mission + 1 pw kit benchmark + 2–3 days PC2 inventory.</p>
+</dd></div>
+<div><dt>Can wait</dt><dd><p>L-4 as prior, global-search relocalizers, FAST-LIO2 licence work unless it clearly wins.</p>
+</dd></div>
+</dl><p><a class="cross-link" href="#iss-02">Open ISS-02</a></p></div></details>
+<details class="entry solution" id="sol-03">
+<summary><span class="entry-id">ISS-03 ↔ SOL-03</span> <span class="entry-title">Margin from measured parts</span></summary>
+<div class="entry-body prose"><dl>
+<div><dt>Change</dt><dd><p><strong>Effective boundary = polygon + e_align + e_loc + d_stop(v)</strong></p>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Term</th>
+<th scope="col">Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>e_align</code></td>
+<td>Map registration residual, ≤0.10 m (C-24 check)</td>
+</tr>
+<tr>
+<td><code>e_loc</code></td>
+<td>max(2σ, integrity floor). OK: measured p99 of check-marker residuals. Degraded: + disputed correction. Untrusted: stop</td>
+</tr>
+<tr>
+<td><code>d_stop(v)</code></td>
+<td>v × (loop 50 ms + intervention ≤100 ms + command-to-zero) + measured braking</td>
+</tr>
+<tr>
+<td>PC2-crash case</td>
+<td>near forbid zones, d_stop must also cover v × PC1 command-loss timeout + braking</td>
+</tr>
+<tr>
+<td>Footprint</td>
+<td><strong>walking envelope</strong> incl. payload and cage, measured from trot video (not the 720 × 378 mm stand outline)</td>
+</tr>
+<tr>
+<td>Ramps</td>
+<td>+ pitch × body height on zones next to ramps (one site-level value in build 1)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>
+<p><strong>Speed caps:</strong></p>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Where</th>
+<th scope="col">Cap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Open slab</td>
+<td>0.8 m/s</td>
+</tr>
+<tr>
+<td>Within 2 m of a forbid boundary</td>
+<td>0.5 m/s</td>
+</tr>
+<tr>
+<td>Near people</td>
+<td>0.3 m/s</td>
+</tr>
+</tbody>
+</table></div>
+<p>The near-zone cap keeps d_stop small, so the 0.5 m buffer can stay: <strong>the 2σ term was wrong, not the 0.5 m.</strong> If braking from 0.8 m/s exceeds about 0.4 m, lower the cap rather than widen every zone.</p>
+</li>
+<li>
+<p><strong>Navigation consistency:</strong></p>
+<ul>
+<li>R-3 plans against the <strong>same</strong> inflated margin R-8 enforces; if no path fits, it holds or goes to a landmark;</li>
+<li>two R-8 stops at the same boundary in one mission → hold and alert.</li>
+</ul>
+</li>
+</ul>
+</dd></div>
+<div><dt>Values</dt><dd><p>Registration ≤0.10 m. Integrity floor at measured p99. Loop 50 ms, intervention ≤100 ms. Measure braking and PC2 crash walk-on.</p>
+</dd></div>
+<div><dt>Proof</dt><dd><ul>
+<li><strong>T1 / T6:</strong> violations measured against <strong>independent ground truth</strong> (staked surveyed corners + overhead video), not the robot's pose.
+<ul>
+<li><strong>New T6b:</strong> map shifted 0.5 m and one bay pitch → 0 boundary crossings in 20 runs; report the clearance distribution.</li>
+<li><strong>Bench:</strong> stop-to-zero at 0.3/0.5/0.8 m/s (20 runs each), then the same with PC2 off and with the cable unplugged (10 each). The worst PC2-failure stop at the near-zone cap must fit in the buffer.</li>
+</ul>
+</li>
+</ul>
+</dd></div>
+<div><dt>Cost</dt><dd><p>about 1 pw in R-8 + half a day of measurements.</p>
+</dd></div>
+<div><dt>Can wait</dt><dd><p>per-zone ramp terms, continuous speed-dependent margins.</p>
+</dd></div>
+</dl><p><a class="cross-link" href="#iss-03">Open ISS-03</a></p></div></details>
+<details class="entry solution" id="sol-04">
+<summary><span class="entry-id">ISS-04 ↔ SOL-04</span> <span class="entry-title">Boot rule and start confirmation</span></summary>
+<div class="entry-body prose"><dl>
+<div><dt>Change</dt><dd><ul>
+<li>
+<p><strong>Boot:</strong></p>
+<ul>
+<li>until the position is confirmed, the robot may <strong>stand and turn in place only</strong>, and only on a painted 1.5 m circle or in the shelter;</li>
+<li>the saved pose is a <strong>seed, never confirmation</strong>.</li>
+</ul>
+</li>
+<li>
+<p><strong>Confirmed</strong> = scan-match hypothesis <strong>plus</strong> one independent confirmation this session:</p>
+<ul>
+<li>a tag whose ID and surveyed position agree within 0.15 m, <strong>or</strong></li>
+<li>two markers of an island.</li>
+</ul>
+<p>This becomes one item in the A4 start checklist.</p>
+</li>
+<li>
+<p><strong>Coverage:</strong> a tag or island in view of every home, park and swap spot. If nothing confirms after a full turn, hold and alert; the steward walks the robot to an island.</p>
+</li>
+<li>
+<p><strong>Dock:</strong> if the tag is readable lying down (V-66), confirm before standing; otherwise stand on the pad first, then read.</p>
+</li>
+<li>
+<p><strong>Auto-resume after a degraded stop:</strong> only if odometry continuity held (no fall, lift or motion) and the monitor is OK. A correction above the jump limit while stopped → untrusted.</p>
+</li>
+<li>
+<p><strong>Relocalizing walk:</strong></p>
+<ul>
+<li>only while continuity holds <strong>and</strong> the uncertainty circle is &lt; ½ bay pitch;</li>
+<li>0.3 m/s, ≤15 m, forward only, footprint inflated by the circle radius.</li>
+</ul>
+</li>
+<li>
+<p><strong>Level change:</strong> only after traversing a mapped connector. A completed climb-gait segment is the logged trigger. Tag IDs are unique per site, so a tag also names the level.</p>
+</li>
+</ul>
+</dd></div>
+<div><dt>Values</dt><dd><p>Painted circle 1.5 m. Confirm with tag agreement within 0.15 m or two markers. If enabled, relocalizing walk at 0.3 m/s for ≤15 m with uncertainty below half a bay pitch.</p>
+</dd></div>
+<div><dt>Proof</dt><dd><p>replay and sim cold starts with the saved pose one pitch off, and with none. Pass: 0 walks before confirmation, 0 wrong confirmed starts in 20.</p>
+</dd></div>
+<div><dt>Cost</dt><dd><p>about 1 pw + 2–4 extra plates per floor.</p>
+</dd></div>
+<div><dt>Can wait</dt><dd><p>the relocalizing walk itself (build 1 holds and asks), reflector confirmation.</p>
+</dd></div>
+</dl><p><a class="cross-link" href="#iss-04">Open ISS-04</a></p></div></details>
+<details class="entry solution" id="sol-05">
+<summary><span class="entry-id">ISS-05 ↔ SOL-05</span> <span class="entry-title">Wrong bay vs moved marker; drift detector</span></summary>
+<div class="entry-body prose"><dl>
+<div><dt>Change</dt><dd><ul>
+<li>
+<p><strong>Rule (marker as evidence about the localizer, never judged alone):</strong></p>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Observation</th>
+<th scope="col">Meaning</th>
+<th scope="col">Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Several landmarks share one offset (esp. ≈ one bay pitch, or a tag ID from the neighbouring bay)</td>
+<td>Localizer wrong</td>
+<td><strong>Untrusted</strong>, stop</td>
+</tr>
+<tr>
+<td>One marker off, rest of island agrees</td>
+<td>Marker moved</td>
+<td><strong>Suspect</strong>; quarantine after 3 agreeing passes, never while another check disagrees</td>
+</tr>
+<tr>
+<td>Only one marker visible, disagrees</td>
+<td>Ambiguous</td>
+<td><strong>Degraded</strong>, seek next landmark; never quarantine</td>
+</tr>
+</tbody>
+</table></div>
+</li>
+<li>
+<p><strong>Placement:</strong></p>
+<ul>
+<li>islands of ≥3 irregular markers, ≥2 unique islands per floor;</li>
+<li>a unique tag every few bays per corridor, plus start, park and swap spots, connectors and the dock;</li>
+<li>a drift budget expressed in <strong>bay pitches</strong>.</li>
+</ul>
+</li>
+<li>
+<p><strong>Map from structure only:</strong> columns, walls, slab edges, roof structure (the Mid-360 sees −7° to +52°, so the roof is in every scan); crop the floor band.</p>
+</li>
+<li>
+<p><strong>Drift detector, per area:</strong></p>
+<ul>
+<li>trigger: p95 check-marker residual &gt;0.10 m on two consecutive patrols that crossed the area, with ≥3 markers sighted;</li>
+<li>a common offset everywhere (dock included) goes to the surveyor, not to a re-map;</li>
+<li>after a tile re-map: seam markers within 10 m agree to 0.10 m, plus a seam-crossing replay;</li>
+<li>register via G3 and activate at the dock.</li>
+</ul>
+</li>
+</ul>
+</dd></div>
+<div><dt>Values</dt><dd><p>≥3 irregular markers per island, ≥2 unique islands per floor. Area trigger p95 &gt;0.10 m on two consecutive patrols with ≥3 markers. Seam agreement within 0.10 m.</p>
+</dd></div>
+<div><dt>Proof</dt><dd><ul>
+<li>moving one plate 0.3 m → suspect, then quarantined after 3 passes, no position change;
+<ul>
+<li>shifting the map one bay → untrusted, no plate quarantined.</li>
+</ul>
+</li>
+</ul>
+</dd></div>
+<div><dt>Cost</dt><dd><p>about 1 pw for the rule + 1 pw for residual logging and the trigger. <strong>Operating cost:</strong> surveyor 1 day per floor initially; re-survey 15–30 min a few times a month; re-map roughly monthly or less (structure-only map).</p>
+</dd></div>
+<div><dt>Can wait</dt><dd><p>—</p>
+</dd></div>
+</dl><p><a class="cross-link" href="#iss-05">Open ISS-05</a></p></div></details>
+<details class="entry solution" id="sol-06">
+<summary><span class="entry-id">ISS-06 ↔ SOL-06</span> <span class="entry-title">Pin timing, calibration and sources</span></summary>
+<div class="entry-body prose"><dl>
+<div><dt>Change</dt><dd><ul>
+<li><strong>Pose:</strong>
+<ul>
+<li>a buffered high-rate pose (≥100 Hz), interpolated at <strong>mid-exposure</strong>;</li>
+<li>the 3D position from the <strong>global-shutter depth frame</strong>;</li>
+<li>if the bearing comes from rolling-shutter colour: <code>t_row = t_mid + (row − H/2)/H × t_readout</code>;</li>
+<li>grow the box a few pixels and take the <strong>median depth</strong>.</li>
+</ul>
+</li>
+<li><strong>Clocks:</strong>
+<ul>
+<li>NTP from the site server;</li>
+<li>Jetson as <strong>PTP master</strong> for the Mid-360;</li>
+<li>camera global time mapped to the system clock;</li>
+<li>budget <strong>&lt;10 ms</strong>;</li>
+<li>no head-camera pins if it carries no capture time.</li>
+</ul>
+</li>
+<li><strong>Calibration:</strong>
+<ul>
+<li>camera/LiDAR-to-body on the bench at commissioning;</li>
+<li>repeat after a remount, fall or firmware change, plus a monthly dock-plate check;</li>
+<li><code>calibration_version</code> on every C-02.</li>
+</ul>
+</li>
+<li><strong>C-02 new fields:</strong>
+<ul>
+<li><code>position_source</code>, <code>calibration_version</code>, <code>site_frame_version</code>, <code>map_version</code>;</li>
+<li>σ including time offset and calibration error.</li>
+</ul>
+</li>
+<li><strong>Degraded sources:</strong> depth only ≤3 m with enough valid pixels; then Mid-360; then map ray-cast; ground plane last, marked approximate.</li>
+<li><strong>Accuracy goal:</strong> p95 pin error &lt; ½ merge radius (about 0.5–0.75 m) for static classes. Tighter is wasted.</li>
+</ul>
+</dd></div>
+<div><dt>Values</dt><dd><p>Pose buffer ≥100 Hz. Inter-sensor budget &lt;10 ms. Depth source ≤3 m with valid pixels. Static pin error goal p95 &lt;½ merge radius.</p>
+</dd></div>
+<div><dt>Proof</dt><dd><ul>
+<li>LED (strip) sync test with all offsets &lt;10 ms, which also measures <code>t_readout</code>;
+<ul>
+<li>surveyed cones and pins at 2/5/10 m while walking: p95 &lt;0.5 m at 10 m, and ≥95% of pins inside their 2σ.</li>
+</ul>
+</li>
+</ul>
+</dd></div>
+<div><dt>Cost</dt><dd><p>about 2 pw.</p>
+</dd></div>
+<div><dt>Can wait</dt><dd><p>map ray-cast source, head-camera pins, automating the dock calibration check.</p>
+</dd></div>
+</dl><p><a class="cross-link" href="#iss-06">Open ISS-06</a></p></div></details>
+<details class="entry solution" id="sol-07">
+<summary><span class="entry-id">ISS-07 ↔ SOL-07</span> <span class="entry-title">Merge rules and re-projection</span></summary>
+<div class="entry-body prose"><dl>
+<div><dt>Change</dt><dd><ul>
+<li>Cap M3 inflation at <strong>≤2× the base radius</strong>. Detections with σ &gt; base radius go to review as &quot;position uncertain&quot; instead of merging.</li>
+<li>Apply M3 even when M5 (tracker ID) matches.</li>
+<li>Set <code>level_id</code> of a pin from its height against the site model.</li>
+<li><strong>Line hazards as segments:</strong>
+<ul>
+<li>snap to the drawing edge;</li>
+<li>represent as an interval along the edge;</li>
+<li>error measured cross-track;</li>
+<li>merge rule: cross-track ≤ max(0.3 m, 2σ), direction within 15°, overlapping or gap ≤0.3 m;</li>
+<li>resolved only when ≥90% of the length is seen clear.</li>
+</ul>
+</li>
+<li><strong>Frame change:</strong>
+<ul>
+<li>re-project with the same G2 rigid transform used for zones, with a &quot;re-projected&quot; badge;</li>
+<li><strong>never overwrite</strong>: keep the original observation, its frame and map versions, and the transform history;</li>
+<li>a local survey correction re-projects per area and sends affected pins to review.</li>
+</ul>
+</li>
+<li><strong>Detected-surface zones:</strong>
+<ul>
+<li>store observation-time uncertainty; add enforcement-time <code>e_loc</code> once (never double-count);</li>
+<li>shrink a zone only after <strong>two clean patrols</strong> covering old extent + margin;</li>
+<li>time alone never clears a zone.</li>
+</ul>
+</li>
+</ul>
+</dd></div>
+<div><dt>Values</dt><dd><p>Merge inflation ≤2× base radius. Line merge cross-track ≤max(0.3 m, 2σ), direction within 15°, gap ≤0.3 m. Resolve after ≥90% seen clear. Queue duplicates &lt;10%.</p>
+</dd></div>
+<div><dt>Proof</dt><dd><p>L6 replay with seeded cases (two hazards 1 m apart, a cross-level hazard, a parked vehicle, a degraded pose, a frame change). Pass: no seeded pair merged, no single split more than once, all pins re-projected.</p>
+</dd></div>
+<div><dt>Cost</dt><dd><p>1–2 pw + about 1 pw for lines.</p>
+</dd></div>
+<div><dt>Can wait</dt><dd><p>—</p>
+</dd></div>
+</dl><p><a class="cross-link" href="#iss-07">Open ISS-07</a></p></div></details>
+<details class="entry solution" id="sol-08">
+<summary><span class="entry-id">ISS-08 ↔ SOL-08</span> <span class="entry-title">Day-0 vendor verification and control-path hardening</span></summary>
+<div class="entry-body prose"><dl>
+<div><dt>Change</dt><dd><p>Do all of this <strong>before the robot walks on site</strong>:</p>
+<ol>
+<li><strong>Traffic:</strong> passive capture of PC1 and PC2 with 4G off and no internet Wi-Fi. No outbound connection may succeed.</li>
+<li><strong>Radios:</strong> check whether the Wi-Fi AP and BLE can be disabled. If not, no phone pairing on site and a weekly BLE check.</li>
+<li><strong>LAN isolation</strong> (scan 192.168.123.0/24 and .124.0/24):
+<ul>
+<li>only PC1 and PC2 on .123; PC2 never forwards;</li>
+<li>R-1 alone in the namespace that reaches PC1;</li>
+<li>Unitree DDS on its own domain;</li>
+<li><strong>plus controls that actually authenticate:</strong>
+<ul>
+<li>a host firewall on PC2 allowing only R-1 ↔ PC1;</li>
+<li>R-1 as an unprivileged user;</li>
+<li><strong>SROS2</strong> on our ROS 2 graph.</li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Command loss and takeover:</strong>
+<ul>
+<li>measure the stop time;</li>
+<li>detect handheld takeover by commanded-vs-measured velocity mismatch → pause;</li>
+<li>a <strong>300 ms watchdog on PC1's state stream</strong> → abort + alert.</li>
+</ul>
+</li>
+<li><strong>Clean handover:</strong>
+<ol>
+<li>wait until standing;</li>
+<li>release the default motion program;</li>
+<li>confirm the release;</li>
+<li>start sending commands;</li>
+<li>at the end, send zero speed and hand back.</li>
+</ol>
+<ul>
+<li>After any DDS stall &gt;100 ms: send zero speed and redo the handover.</li>
+</ul>
+</li>
+<li><strong>Firmware:</strong>
+<ul>
+<li>record and freeze the PC1 version; check that OTA can be held off;</li>
+<li>keep 4G off and the robot Wi-Fi without an internet route;</li>
+<li>check the version at boot and before every mission;</li>
+<li>after a planned update, run a 2 h requalification.</li>
+</ul>
+</li>
+<li><strong>E-stop:</strong>
+<ul>
+<li><strong>open-pins bench test</strong>: with nothing plugged in, can the robot walk? If yes, a cut wire disables the stop, so test it before every session and do not count it as fail-safe;</li>
+<li>use only a plain switch across pins 1–2.</li>
+</ul>
+</li>
+<li><strong>SBUS stays unconnected</strong> (damps on radio loss).</li>
+<li><strong>Active tests</strong> (robot on a stand):
+<ul>
+<li>a spoofed Move from a laptop;</li>
+<li>a BLE provisioning probe without a payload;</li>
+<li>malformed-input BLE tests only on a spare unit.</li>
+</ul>
+</li>
+</ol>
+</dd></div>
+<div><dt>Values</dt><dd><p>PC1 stream watchdog 300 ms. Redo handover after DDS stalls &gt;100 ms. Planned firmware update requires 2 h requalification.</p>
+</dd></div>
+<div><dt>Proof</dt><dd><ul>
+<li>no unexpected outbound traffic;
+<ul>
+<li>no host but PC2 can command PC1 (or the LAN is PC2-only by rule);</li>
+<li>takeover detected ≤200 ms in 10/10;</li>
+<li>0 shaking in 20 boots;</li>
+<li>no lurch after a 0.5 s DDS block.</li>
+</ul>
+</li>
+</ul>
+</dd></div>
+<div><dt>Cost</dt><dd><p>about 1 pw (arrival week) + about 1 pw pre-arrival (firewall, user separation, SROS2) + about 0.5 pw e-stop procedure + about 0.5 pw handover.</p>
+</dd></div>
+<div><dt>Can wait</dt><dd><p>—</p>
+</dd></div>
+</dl><p><a class="cross-link" href="#iss-08">Open ISS-08</a></p></div></details>
+<details class="entry solution" id="sol-09">
+<summary><span class="entry-id">ISS-09 ↔ SOL-09</span> <span class="entry-title">Localization replay before the robot exists</span></summary>
+<div class="entry-body prose"><dl>
+<div><dt>Change</dt><dd><ul>
+<li>
+<p><strong>Harness:</strong> L6 replay on the <strong>Orin NX kit</strong>.</p>
+</li>
+<li>
+<p><strong>Data:</strong></p>
+<ul>
+<li>GrandTour CON-1…CON-4 + one tight indoor mission (ANYmal-D with Mid-360, total-station ground truth);</li>
+<li>apply the sensor-to-prism transform before comparing trajectories;</li>
+<li>confirm the commercial licence; fallback: ConSLAM.</li>
+</ul>
+</li>
+<li>
+<p><strong>Fault injection:</strong></p>
+<ul>
+<li>map shifted one pitch, rotated map;</li>
+<li>moved and removed markers;</li>
+<li>dropped and delayed scans, time offsets, clipped IMU;</li>
+<li>wrong start pose.</li>
+</ul>
+</li>
+<li>
+<p><strong>Metrics:</strong> time to detect; false alarms per patrol hour; <strong>missed unsafe states</strong> (footprint in buffer while state = OK).</p>
+</li>
+<li>
+<p><strong>Simulation:</strong> a Gazebo floor with repetitive bays from the drawing (the cheapest place for wrong-bay starts). Do not build a Mid-360 scan-pattern plugin.</p>
+</li>
+<li>
+<p><strong>Cart rig:</strong></p>
+<ul>
+<li><strong>Mount:</strong> Mid-360 level at robot height (about 0.55 m), with the Orin NX, the same depth camera model (ideally two cameras for camera-to-camera timing) and pneumatic wheels.</li>
+<li><strong>Sessions:</strong> two, a week apart, on the planned routes past the plates, at 0.8 / 0.5 / 0.3 m/s, including stops and turns in place.</li>
+<li><strong>Recording:</strong> rosbag2 → MCAP on NVMe.</li>
+</ul>
+</li>
+<li>
+<p><strong>What the cart can set vs what needs the robot:</strong></p>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Set from cart + public data (provisional)</th>
+<th scope="col">Must wait for robot recordings</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Check-marker residuals / OK-state integrity floor</td>
+<td>Leg-vs-LiDAR threshold (needs Unitree leg odometry)</td>
+</tr>
+<tr>
+<td>Per-area drift baseline</td>
+<td>Every 99.9th-percentile threshold (tails = gait events)</td>
+</tr>
+<tr>
+<td>Correction-consistency start values</td>
+<td>Final integrity floor</td>
+</tr>
+<tr>
+<td>Degenerate places, marker read range</td>
+<td>Pitch rate, motion blur, pin error budget</td>
+</tr>
+<tr>
+<td>Localizer + odometry CPU; camera timing; floor depth per surface</td>
+<td>Tag reading while walking; extrinsic stability under impacts</td>
+</tr>
+</tbody>
+</table></div>
+</li>
+</ul>
+</dd></div>
+<div><dt>Values</dt><dd><p>Two cart sessions a week apart at 0.8 / 0.5 / 0.3 m/s. Mount Mid-360 at about 0.55 m. Re-set gait-dependent thresholds from the AS2.</p>
+</dd></div>
+<div><dt>Proof</dt><dd><p>0 missed unsafe states over all injections; false alarms within target; the whole reserved group fits in its CPU with perception load.</p>
+</dd></div>
+<div><dt>Cost</dt><dd><p>3–4 pw + one sensor + two half-day sessions.</p>
+</dd></div>
+<div><dt>Can wait</dt><dd><p>—</p>
+</dd></div>
+</dl><p><a class="cross-link" href="#iss-09">Open ISS-09</a></p></div></details>
+<details class="entry solution" id="sol-10">
+<summary><span class="entry-id">ISS-10 ↔ SOL-10</span> <span class="entry-title">Forward-only motion rules (blind rear)</span></summary>
+<div class="entry-body prose"><dl>
+<div><dt>Change</dt><dd><div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Manoeuvre</th>
+<th scope="col">Build-1 rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Normal navigation</td>
+<td><strong>Never</strong> command negative forward speed</td>
+</tr>
+<tr>
+<td>Turn in place</td>
+<td>Only where the swept circle (about 1.5 m) was seen clear ≤30 s ago, or on a painted circle; live monitoring of the swept footprint, stop on any intrusion or sensor dropout</td>
+</tr>
+<tr>
+<td>Undock / failed dock</td>
+<td>Stand, <strong>turn 180° inside the shelter</strong> (≥1.5 m wide, locked, keep-clear), walk out forward; else back off at 0.2 m/s on a painted lane</td>
+</tr>
+<tr>
+<td>Slip / sinking</td>
+<td><strong>Keep reverse</strong>: retrace ≤1 m of the track just walked, 0.2 m/s, within 30 s, monitor OK; else hold</td>
+</tr>
+<tr>
+<td>Inside a new forbid zone</td>
+<td>R-8 checks the swept footprint through the rotation, turns toward the shortest never-deeper exit, walks forward; publish planned zones about 2 min early</td>
+</tr>
+<tr>
+<td>Outside the allowed area</td>
+<td>Hold → relocalize → if really outside, turn inward and walk back forward</td>
+</tr>
+<tr>
+<td>Remote driving</td>
+<td>Reverse blocked; only accompanied, 0.2 m/s, hold-to-move</td>
+</tr>
+<tr>
+<td>Dead-end aisles</td>
+<td>Enter only if a 1.5 m turning spot exists; else inspect from the mouth</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li>Feed the Mid-360's rear returns into collision monitoring; they see tall things and people behind.</li>
+</ul>
+</dd></div>
+<div><dt>Values</dt><dd><p>About 1.5 m turn space, prior clearance ≤30 s, 0.2 m/s for narrow-shelter back-off and accompanied remote driving. Slip reverse ≤1 m within 30 s at 0.2 m/s, monitor OK.</p>
+</dd></div>
+<div><dt>Proof</dt><dd><p>half-day arrival test: a low box (0.2 m), a 0.5 m object and a person at 0.5/1/2 m behind and at the rear corners, plus a board-edged opening. Record what each sensor sees.</p>
+</dd></div>
+<div><dt>Cost</dt><dd><p>about 1.5 pw.</p>
+</dd></div>
+<div><dt>Can wait</dt><dd><p>a rear depth camera (about 1–2 pw) unless narrow dead ends or a narrow shelter force it.</p>
+</dd></div>
+</dl><p><a class="cross-link" href="#iss-10">Open ISS-10</a></p></div></details>
+<details class="entry solution" id="sol-11">
+<summary><span class="entry-id">ISS-11 ↔ SOL-11</span> <span class="entry-title">Drop-off check ahead</span></summary>
+<div class="entry-body prose"><dl>
+<div><dt>Change</dt><dd><ul>
+<li>The front depth cameras confirm floor to <strong>d_stop(v) + 0.3 m</strong> in <strong>0.2 × 0.2 m cells</strong>. A cell is &quot;seen&quot; when ≥50% of its pixels are valid and fit the floor plane. Fit the plane per frame (a 1° pitch error = about 5 cm at 3 m).</li>
+<li><strong>States:</strong>
+<ul>
+<li><strong>missing</strong> (valid depth &gt;0.10 m below the plane, or an edge, in consecutive frames) → stop and hold;</li>
+<li><strong>not seen</strong> → slow to a speed whose d_stop fits ground already seen;</li>
+<li><strong>false floor</strong> → tracked separately; covers over openings are an inventory and keep-out matter.</li>
+</ul>
+</li>
+<li><strong>Ground memory</strong> for the blind strip (nearest visible floor about 0.9 m):
+<ul>
+<li>placement error ≤0.10 m;</li>
+<li>expires after ≤1.5 m travel or 10 s;</li>
+<li>cleared on slip, jump or dispute;</li>
+<li>relative motion from LIO.</li>
+</ul>
+</li>
+<li><strong>Not-seen limits:</strong> below about 0.1 m/s → hold; not-seen for &gt;3 m or 15 s → hold + &quot;floor not seen&quot; alert with a photo. Log not-seen spots by place and time of day.</li>
+<li><strong>Mid-360 is not</strong> a floor-confirmation sensor in the 3–5.5 m band unless tested. Do not plan speeds above 0.8 m/s until the measured confirmed-floor distance supports them.</li>
+</ul>
+</dd></div>
+<div><dt>Values</dt><dd><p>Confirm floor to d_stop(v) + 0.3 m in 0.2 × 0.2 m cells. Ground memory ≤1.5 m travel or 10 s. Hold if not seen for &gt;3 m or 15 s.</p>
+</dd></div>
+<div><dt>Proof</dt><dd><ul>
+<li>walk toward a board-edged gap and a down-stair at 0.3/0.5 m/s, 10 runs each: always stops before the edge;
+<ul>
+<li>a surface matrix (water, wet slab, sheeting, plywood over a hole, rebar) at 1–4 m, indoors and in sun.</li>
+</ul>
+</li>
+</ul>
+</dd></div>
+<div><dt>Cost</dt><dd><p>about 1–1.5 pw + replay.</p>
+</dd></div>
+<div><dt>Can wait</dt><dd><p>—</p>
+</dd></div>
+</dl><p><a class="cross-link" href="#iss-11">Open ISS-11</a></p></div></details>
+<details class="entry solution" id="sol-12">
+<summary><span class="entry-id">ISS-12 ↔ SOL-12</span> <span class="entry-title">Stairs as mapped connectors</span></summary>
+<div class="entry-body prose"><dl>
+<div><dt>Change</dt><dd><ul>
+<li>Climb only from a <strong>marked, tag-confirmed start</strong> at the foot or top of a flight:
+<ol>
+<li>square up to the flight;</li>
+<li>select the climb gait there.</li>
+</ol>
+</li>
+<li>The remote operator commands the climb <strong>through R-8</strong> (C-04a), never with the handheld.</li>
+<li>Accompanied; <strong>up flights only</strong> in build 1; the flight and run-out area kept clear.</li>
+<li>The first stop is the normal stop through our stack; the e-stop is the last resort.</li>
+</ul>
+</dd></div>
+<div><dt>Values</dt><dd><p>Accompanied up flights only in build 1. Commanded stops at the bottom, middle and top, five runs each.</p>
+</dd></div>
+<div><dt>Proof</dt><dd><p>commanded stop at the bottom, middle and top step, 5 runs each. The robot must hold a stable stand, or no stairs in build 1.</p>
+</dd></div>
+<div><dt>Cost</dt><dd><p>about 1–2 pw.</p>
+</dd></div>
+<div><dt>Can wait</dt><dd><p>—</p>
+</dd></div>
+</dl><p><a class="cross-link" href="#iss-12">Open ISS-12</a></p></div></details>
+<details class="entry solution" id="sol-13">
+<summary><span class="entry-id">ISS-13 ↔ SOL-13</span> <span class="entry-title">Compute</span></summary>
+<div class="entry-body prose"><dl>
+<div><dt>Change</dt><dd><ul>
+<li>Measure the reserved group (odometry + localizer + monitor + R-8 + nav) on the Orin NX kit with recorded bags and perception load at design temperature, <strong>before arrival</strong>.</li>
+<li>Budget the drivers we host after the reinstall.</li>
+<li>Rates: localizer 2–5 Hz, odometry 10 Hz.</li>
+</ul>
+</dd></div>
+<div><dt>Values</dt><dd><p>Localizer 2–5 Hz, odometry 10 Hz. Measure at design temperature with perception load.</p>
+</dd></div>
+<div><dt>Proof</dt><dd><p>—</p>
+</dd></div>
+<div><dt>Cost</dt><dd><p>—</p>
+</dd></div>
+<div><dt>Can wait</dt><dd><p>—</p>
+</dd></div>
+</dl><p><a class="cross-link" href="#iss-13">Open ISS-13</a></p></div></details>
+<details class="entry solution" id="sol-14">
+<summary><span class="entry-id">ISS-14 ↔ SOL-14</span> <span class="entry-title">Re-mapping a live floor</span></summary>
+<div class="entry-body prose"><dl>
+<div><dt>Change</dt><dd><ul>
+<li>Default: <strong>re-map by recording</strong> a patrol-type mission on the active map. It is accompanied, at mapping speed, with every R-8 condition on, and the map is built at the dock.</li>
+<li>Mapping mode only on unmapped floors, or after a guarded <strong>map retirement</strong> of an area that can no longer localize:
+<ul>
+<li>hazards physically marked;</li>
+<li>a person walks ahead;</li>
+<li>neighbours stay active;</li>
+<li>landmark confirmation on re-entry;</li>
+<li>the area stays out of patrols until registered and activated.</li>
+</ul>
+</li>
+</ul>
+</dd></div>
+<div><dt>Values</dt><dd><p>Use mapping speed and keep every R-8 condition on during recording on the active map.</p>
+</dd></div>
+<div><dt>Proof</dt><dd><p>—</p>
+</dd></div>
+<div><dt>Cost</dt><dd><p>about 1 pw.</p>
+</dd></div>
+<div><dt>Can wait</dt><dd><p>—</p>
+</dd></div>
+</dl><p><a class="cross-link" href="#iss-14">Open ISS-14</a></p></div></details>
+<details class="entry solution" id="sol-15">
+<summary><span class="entry-id">ISS-15 ↔ SOL-15</span> <span class="entry-title">Operability</span></summary>
+<div class="entry-body prose"><dl>
+<div><dt>Change</dt><dd><ul>
+<li><strong>Site robot steward:</strong> 2 general-contractor staff per site, about 1 day of training each. They handle inspections after critical stops, accompany mapping walks and walk unconfirmed starts to markers, guided by the command center.</li>
+<li><strong>Feedback loop:</strong> a reviewer tags every <code>safety_intervention</code> true or false (2–5 min/day). This is the only honest way to tune thresholds.</li>
+<li>False-stop and recovery targets as in SOL-01; duplicates &lt;10% of the queue.</li>
+</ul>
+</dd></div>
+<div><dt>Values</dt><dd><p>Two stewards per site, about one day of training each. Reviewer 2–5 min/day. Queue duplicates &lt;10%. False-stop and recovery targets in SOL-01.</p>
+</dd></div>
+<div><dt>Proof</dt><dd><p>—</p>
+</dd></div>
+<div><dt>Cost</dt><dd><p>—</p>
+</dd></div>
+<div><dt>Can wait</dt><dd><p>—</p>
+</dd></div>
+</dl><p><a class="cross-link" href="#iss-15">Open ISS-15</a></p></div></details>
+</div><p class="note">A dash marks a field with no separate entry in the source.</p></section>
+<section class="module" id="margin"><h3>Keep-out margin from measured parts</h3>
+<p class="formula">Effective boundary = polygon + e_align + e_loc + d_stop(v)</p>
+<div class="margin-layout">
+<figure><div class="diagram-surface">
+<svg class="margin-svg" viewBox="0 0 424 297" role="img" aria-label="A keep-out polygon surrounded by successive alignment, localization and stopping distance offsets. The walking envelope is shown beside the outer ring.">
+  <polygon class="stop" points="71.31,49.69 242.01,26.93 315.86,124.20 247.15,260.02 85.46,254.14 21.65,159.29"/><polygon class="local" points="80.86,62.54 235.78,41.89 299.41,125.69 238.70,245.70 93.09,240.41 37.63,157.96"/><polygon class="align" points="91.77,77.23 228.67,58.98 280.62,127.40 229.05,229.34 101.82,224.71 55.88,156.43"/><polygon class="zone" points="102.00,91.00 222.00,75.00 263.00,129.00 220.00,214.00 110.00,210.00 73.00,155.00"/>
+  <text class="zone-label" x="166" y="146" text-anchor="middle">Keep-out</text>
+  <text class="zone-label" x="166" y="165" text-anchor="middle">polygon</text>
+  <rect class="footprint" x="329" y="112" width="72" height="78" rx="14"/>
+  <rect class="body" x="350" y="130" width="30" height="42" rx="7"/>
+  <path class="leg" d="M350 137 L340 130 M380 137 L390 130 M350 165 L340 172 M380 165 L390 172"/>
+  <text x="365" y="214" text-anchor="middle">Walking</text>
+  <text x="365" y="233" text-anchor="middle">envelope</text>
+</svg></div><figcaption>Schematic offsets. The walking envelope includes payload and cage and is measured from video.</figcaption></figure>
+<div>
+<dl class="offsets">
+<div class="zone"><dt>Polygon</dt><dd>Signed keep-out boundary.</dd></div>
+<div class="align"><dt>e_align</dt><dd>Map registration residual, ≤0.10 m at checkpoints.</dd></div>
+<div class="local"><dt>e_loc</dt><dd>max(2σ, integrity floor). Use measured p99 check-marker residuals. In Degraded add the disputed correction. In Untrusted, stop.</dd></div>
+<div class="stop"><dt>d_stop(v)</dt><dd>v × (loop 50 ms + intervention ≤100 ms + command-to-zero) + measured braking. Near forbid zones, cover PC1 command-loss timeout plus braking on PC2 failure.</dd></div>
+</dl>
+<div class="table-box"><table class=""><thead><tr><th scope="col">Where</th><th scope="col">Speed cap</th></tr></thead><tbody>
+<tr><th scope="row">Open slab</th><td>0.8 m/s</td></tr>
+<tr><th scope="row">Within 2 m of a forbid zone</th><td>0.5 m/s</td></tr>
+<tr><th scope="row">Near people</th><td>0.3 m/s (2 m bubble + 3 m slow ring)</td></tr>
+<tr><th scope="row">Limp mode</th><td>0.3 m/s</td></tr>
+</tbody></table></div>
+</div></div><p class="note">R-3 plans against the same margin that R-8 enforces. Two stops at the same boundary in a mission trigger hold and alert. For zones next to ramps, add pitch × body height using one site-level value in build 1.</p></section>
+<section class="module" id="motion"><h3>Forward-only motion rules</h3>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Manoeuvre</th>
+<th scope="col">Build-1 rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Normal navigation</td>
+<td><strong>Never</strong> command negative forward speed</td>
+</tr>
+<tr>
+<td>Turn in place</td>
+<td>Only where the swept circle (about 1.5 m) was seen clear ≤30 s ago, or on a painted circle; live monitoring of the swept footprint, stop on any intrusion or sensor dropout</td>
+</tr>
+<tr>
+<td>Undock / failed dock</td>
+<td>Stand, <strong>turn 180° inside the shelter</strong> (≥1.5 m wide, locked, keep-clear), walk out forward; else back off at 0.2 m/s on a painted lane</td>
+</tr>
+<tr>
+<td>Slip / sinking</td>
+<td><strong>Keep reverse</strong>: retrace ≤1 m of the track just walked, 0.2 m/s, within 30 s, monitor OK; else hold</td>
+</tr>
+<tr>
+<td>Inside a new forbid zone</td>
+<td>R-8 checks the swept footprint through the rotation, turns toward the shortest never-deeper exit, walks forward; publish planned zones about 2 min early</td>
+</tr>
+<tr>
+<td>Outside the allowed area</td>
+<td>Hold → relocalize → if really outside, turn inward and walk back forward</td>
+</tr>
+<tr>
+<td>Remote driving</td>
+<td>Reverse blocked; only accompanied, 0.2 m/s, hold-to-move</td>
+</tr>
+<tr>
+<td>Dead-end aisles</td>
+<td>Enter only if a 1.5 m turning spot exists; else inspect from the mouth</td>
+</tr>
+</tbody>
+</table></div>
+
+<p class="note">Mid-360 rear returns can monitor tall objects and people.</p></section>
+<section class="module" id="drop-off"><h3>Drop-off check cells</h3>
+<p class="intro">Front depth confirms floor to d_stop(v) + 0.3 m in 0.2 × 0.2 m cells. A seen cell has ≥50% valid pixels that fit the floor plane.</p>
+<div class="cell-grid">
+<div class="cell-state untrusted"><h4>Missing</h4><svg viewBox="0 0 206 74" role="img" aria-label="Observed gap in floor profile"><path class="floor" d="M22 49 H85 M121 49 H184"/><path class="scan" d="M85 49 V64 H121 V49 M103 17 V58 M97 52 L103 58 L109 52"/></svg><p>Valid depth &gt;0.10 m below the plane, or an edge in consecutive frames.</p><p><strong>Stop and hold.</strong></p></div>
+<div class="cell-state degraded"><h4>Not seen</h4><svg viewBox="0 0 206 74" role="img" aria-label="Floor return uncertain in the gap between seen cells"><path class="floor" d="M22 49 H74 M134 49 H184"/><path class="scan" stroke-dasharray="4 4" d="M76 49 H132 M104 17 V45"/></svg><p>Too few valid pixels or ground that does not fit the plane.</p><p><strong>Slow to fit already-confirmed ground. Hold after &gt;3 m or 15 s, or below about 0.1 m/s. Never step onto a never-seen cell.</strong></p></div>
+<div class="cell-state neutral"><h4>False floor</h4><svg viewBox="0 0 206 74" role="img" aria-label="Cover above an opening appears flat to the sensor"><path class="floor" d="M22 49 H75 M131 49 H184 M77 53 V66 M129 53 V66"/><rect class="surface" x="75" y="46" width="56" height="6" rx="1"/><path class="scan" d="M103 17 V42 M97 36 L103 42 L109 36"/></svg><p>A cover over an opening can look like floor to depth sensing.</p><p><strong>Track covered openings in the inventory and keep-outs.</strong></p></div>
+</div><p class="note">Ground memory expires after ≤1.5 m travel or 10 s and clears on a slip, jump or dispute.</p></section>
+<section class="module" id="effort"><h3>Effort by solution</h3>
+<p class="intro">Person-weeks (pw). Bars span the stated ranges, and ticks mark single estimates. Combined estimates add the stated person-week components.</p>
+<div class="effort" role="list" aria-label="Person-week estimates by solution">
+<div class="effort-row" role="listitem"><span class="effort-name">SOL-01</span><div class="effort-track" aria-hidden="true"><span class="range" style="--from:60%;--to:100%"></span></div><span class="effort-value">3–5 pw</span></div>
+<div class="effort-row" role="listitem"><span class="effort-name">SOL-02</span><div class="effort-track" aria-hidden="true"><span class="range" style="--from:60%;--to:80%"></span></div><span class="effort-value">3–4 pw + 2–3 days</span></div>
+<div class="effort-row" role="listitem"><span class="effort-name">SOL-03</span><div class="effort-track" aria-hidden="true"><span class="point" style="--from:20%;--to:20%"></span></div><span class="effort-value">~1 pw + ½ day</span></div>
+<div class="effort-row" role="listitem"><span class="effort-name">SOL-04</span><div class="effort-track" aria-hidden="true"><span class="point" style="--from:20%;--to:20%"></span></div><span class="effort-value">~1 pw</span></div>
+<div class="effort-row" role="listitem"><span class="effort-name">SOL-05</span><div class="effort-track" aria-hidden="true"><span class="point" style="--from:40%;--to:40%"></span></div><span class="effort-value">~2 pw</span></div>
+<div class="effort-row" role="listitem"><span class="effort-name">SOL-06</span><div class="effort-track" aria-hidden="true"><span class="point" style="--from:40%;--to:40%"></span></div><span class="effort-value">~2 pw</span></div>
+<div class="effort-row" role="listitem"><span class="effort-name">SOL-07</span><div class="effort-track" aria-hidden="true"><span class="range" style="--from:40%;--to:60%"></span></div><span class="effort-value">~2–3 pw</span></div>
+<div class="effort-row" role="listitem"><span class="effort-name">SOL-08</span><div class="effort-track" aria-hidden="true"><span class="point" style="--from:60%;--to:60%"></span></div><span class="effort-value">~3 pw</span></div>
+<div class="effort-row" role="listitem"><span class="effort-name">SOL-09</span><div class="effort-track" aria-hidden="true"><span class="range" style="--from:60%;--to:80%"></span></div><span class="effort-value">3–4 pw</span></div>
+<div class="effort-row" role="listitem"><span class="effort-name">SOL-10</span><div class="effort-track" aria-hidden="true"><span class="point" style="--from:30%;--to:30%"></span></div><span class="effort-value">~1.5 pw</span></div>
+<div class="effort-row" role="listitem"><span class="effort-name">SOL-11</span><div class="effort-track" aria-hidden="true"><span class="range" style="--from:20%;--to:30%"></span></div><span class="effort-value">~1–1.5 pw</span></div>
+<div class="effort-row" role="listitem"><span class="effort-name">SOL-12</span><div class="effort-track" aria-hidden="true"><span class="range" style="--from:20%;--to:40%"></span></div><span class="effort-value">~1–2 pw</span></div>
+<div class="effort-row" role="listitem"><span class="effort-name">SOL-13</span><div class="effort-track" aria-hidden="true"></div><span class="effort-value">—</span></div>
+<div class="effort-row" role="listitem"><span class="effort-name">SOL-14</span><div class="effort-track" aria-hidden="true"><span class="point" style="--from:20%;--to:20%"></span></div><span class="effort-value">~1 pw</span></div>
+<div class="effort-row" role="listitem"><span class="effort-name">SOL-15</span><div class="effort-track" aria-hidden="true"></div><span class="effort-value">—</span></div>
+<div class="effort-row" aria-hidden="true"><span></span><div class="effort-scale"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></div><span>pw</span></div>
+</div><p class="note">See each solution for non-labor costs and separate field sessions. SOL-13 and SOL-15 have no person-week estimate.</p></section>
+<section class="module" id="remove"><h3>Remove from build 1</h3>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Remove</th>
+<th scope="col">Replace with</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L-4 GLIM map as live prior + its bake-off</td>
+<td>C-24 robot map only</td>
+</tr>
+<tr>
+<td>Leg odometry fused into the localizer</td>
+<td>Leg-vs-LiDAR divergence check</td>
+</tr>
+<tr>
+<td>Head LiDAR as localization input</td>
+<td>Mid-360 only; head LiDAR for near obstacles if readable</td>
+</tr>
+<tr>
+<td>Reflector constellations, continuous marker fusion</td>
+<td>Tags only</td>
+</tr>
+<tr>
+<td>Unitree relocalization as cross-check</td>
+<td>The three independent checks</td>
+</tr>
+<tr>
+<td>Backward walking</td>
+<td>Forward-only rules (SOL-10)</td>
+</tr>
+<tr>
+<td>Head camera as pin source</td>
+<td>Depth cameras + Mid-360</td>
+</tr>
+<tr>
+<td>Weighted <code>loc_quality</code> as safety signal</td>
+<td>Rule-driven C-01 state</td>
+</tr>
+</tbody>
+</table></div>
+
+</section>
+</section>
+<section class="panel" id="build" role="tabpanel" aria-labelledby="tab-build" tabindex="0" hidden>
+<header class="panel-heading"><h2>Build plan</h2><p>First pilot in about six months with two in-house engineers and two part-time contractors.</p>
+<nav class="section-links" aria-label="Jump to a section"><a href="#team">Team</a><a href="#programs">Programs</a><a href="#timeline">Timeline</a><a href="#arrival">Arrival checklist</a></nav>
+</header>
+<section class="module" id="team"><h3>Team composition</h3>
+<div class="cards team">
+<article class="card"><h4>Hire 1: Localization / SLAM lead</h4><span class="chip fix">In-house, full time (hire first)</span><dl><dt>Seniority</dt><dd>Senior</dd><dt>Owns</dt><dd>LIO, map localizer, integrity monitor, C-01 state</dd></dl></article>
+<article class="card"><h4>Hire 2: Robotics integration (ROS 2, C++, Jetson)</h4><span class="chip fix">In-house, full time</span><dl><dt>Seniority</dt><dd>Mid–senior</dd><dt>Owns</dt><dd>Recorder, marker reader, pins, R-8 integration, performance</dd></dl></article>
+<article class="card"><h4>Map-processing engineer</h4><span class="chip fix">Contractor, 6–10 pw</span><dl><dt>Seniority</dt><dd>Senior</dd><dt>Owns</dt><dd>Offline SLAM, registration, signed C-24 (hand over before the end)</dd></dl></article>
+<article class="card"><h4>Calibration and field-test engineer</h4><span class="chip fix">Contractor, from about month 3</span><dl><dt>Seniority</dt><dd>Mid</dd><dt>Owns</dt><dd>Calibration rig, cart recordings, arrival tests</dd></dl></article>
+<article class="card"><h4>Independent safety reviewer</h4><span class="chip fix">Few days per gate</span><dl><dt>Owns</dt><dd>Reviews R-8 integration</dd></dl></article>
+<article class="card"><h4>Site robot stewards</h4><span class="chip fix">2 per site</span><dl><dt>Owns</dt><dd>On-site handling</dd></dl></article>
+</div></section>
+<section class="module" id="programs"><h3>Programs and effort</h3>
+<div class="table-box"><table>
+<thead>
+<tr>
+<th scope="col">Program</th>
+<th scope="col">Reuse</th>
+<th scope="col">Write in-house</th>
+<th scope="col">Effort</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LIO + map localizer + localization core</td>
+<td>Open LIO with native Livox support</td>
+<td>Scan-to-map localizer, core, C-01 state, jump and relocalization logic</td>
+<td>8–14 pw</td>
+</tr>
+<tr>
+<td>Marker reader</td>
+<td>AprilTag 3 + apriltag_ros + TF2</td>
+<td>Marker map, quarantine, wrong-bay vs moved</td>
+<td>3–5 pw</td>
+</tr>
+<tr>
+<td>Sensor recorder</td>
+<td>rosbag2 + MCAP</td>
+<td>Profiles, health monitor, run manifest</td>
+<td>2–4 pw</td>
+</tr>
+<tr>
+<td>Map-processing job</td>
+<td>Open3D, ConSLAM (eval)</td>
+<td>Pipeline to signed C-24</td>
+<td>6–10 pw</td>
+</tr>
+<tr>
+<td>Pin placement</td>
+<td>TF2, camera SDK</td>
+<td>Everything (small, frame-specific)</td>
+<td>2–4 pw</td>
+</tr>
+</tbody>
+</table></div>
+
+<div class="totals" role="group" aria-label="21 to 37 person-weeks plus about 40 percent for integration becomes 29 to 52 person-weeks">
+<b>21–37 pw</b><span>+ about 40% for integration</span><span aria-hidden="true">→</span><b>29–52 pw</b>
+</div><p class="note">The upper estimate leaves no slack. If the senior localization engineer starts after month 2, cut scope before adding people.</p></section>
+<section class="module" id="timeline"><h3>Six-month timeline</h3>
+<div class="gantt"><div class="gantt-head" aria-hidden="true"><span>Focus</span><div class="months"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div><span>Done when</span></div>
+<div class="gantt-row">
+<strong>Hires, bench rig, recorder, LIO on recorded data</strong>
+<div class="gantt-track" aria-label="Months 1–2" role="img"><span class="gantt-bar" style="--start:1;--end:3">1–2</span></div>
+<p class="done"><strong class="done-label">Done when </strong>Full cart session with no lost messages; LIO scored against surveyed points</p>
+</div>
+<div class="gantt-row">
+<strong>Map localizer, markers, first signed floor map, integrity checks</strong>
+<div class="gantt-track" aria-label="Months 2–4" role="img"><span class="gantt-bar" style="--start:2;--end:5">2–4</span></div>
+<p class="done"><strong class="done-label">Done when </strong>0 wrong-bay errors on replay; map ≤0.10 m at checkpoints</p>
+</div>
+<div class="gantt-row">
+<strong>Robot arrives; pins; thresholds re-set from robot data</strong>
+<div class="gantt-track" aria-label="Months 4–5" role="img"><span class="gantt-bar" style="--start:4;--end:6">4–5</span></div>
+<p class="done"><strong class="done-label">Done when </strong>Arrival tests passed; pin error in budget at walking gait</p>
+</div>
+<div class="gantt-row">
+<strong>Accompanied runs, then limited pilot</strong>
+<div class="gantt-track" aria-label="Months 5–6" role="img"><span class="gantt-bar" style="--start:5;--end:7">5–6</span></div>
+<p class="done"><strong class="done-label">Done when </strong>All gates passed before any unattended patrol</p>
+</div>
+</div></section>
+<section class="module" id="arrival"><h3>First-week arrival checklist</h3>
+<p class="filter-count" id="check-count" role="status"></p><form class="checks" id="checklist" aria-label="Arrival checklist">
+<fieldset><legend>PC2</legend>
+<label class="check-item"><input type="checkbox" name="pc2-1"><span>Back up and inventory PC2</span></label>
+<label class="check-item"><input type="checkbox" name="pc2-2"><span>Reflash and check SDK commands</span></label>
+</fieldset>
+<fieldset><legend>Stop path</legend>
+<label class="check-item"><input type="checkbox" name="stop-path-1"><span>Measure command-loss and braking distances with normal operation, PC2 off and cable unplugged</span></label>
+<label class="check-item"><input type="checkbox" name="stop-path-2"><span>Check handheld takeover detection</span></label>
+<label class="check-item"><input type="checkbox" name="stop-path-3"><span>Run e-stop open-pins check</span></label>
+<label class="check-item"><input type="checkbox" name="stop-path-4"><span>Run handover and DDS-stall tests</span></label>
+</fieldset>
+<fieldset><legend>Security</legend>
+<label class="check-item"><input type="checkbox" name="security-1"><span>Capture traffic and scan LAN and DDS</span></label>
+<label class="check-item"><input type="checkbox" name="security-2"><span>Run spoofed Move and BLE probe checks</span></label>
+<label class="check-item"><input type="checkbox" name="security-3"><span>Record firmware</span></label>
+</fieldset>
+<fieldset><legend>Geometry</legend>
+<label class="check-item"><input type="checkbox" name="geometry-1"><span>Measure walking envelope from video</span></label>
+<label class="check-item"><input type="checkbox" name="geometry-2"><span>Test rear blind spots</span></label>
+<label class="check-item"><input type="checkbox" name="geometry-3"><span>Test drop-off approach</span></label>
+<label class="check-item"><input type="checkbox" name="geometry-4"><span>Run dock turn test 20×</span></label>
+<label class="check-item"><input type="checkbox" name="geometry-5"><span>Check tag read range lying and standing (V-66)</span></label>
+</fieldset>
+<fieldset><legend>Localization</legend>
+<label class="check-item"><input type="checkbox" name="localization-1"><span>Run SP-02 cold starts in repetitive bays and injected offsets</span></label>
+<label class="check-item"><input type="checkbox" name="localization-2"><span>Measure CPU at temperature</span></label>
+<label class="check-item"><input type="checkbox" name="localization-3"><span>Check marker residuals against surveyed plates</span></label>
+</fieldset>
+</form></section></section>
+</main><footer><div class="wrap">All values are starting values to be measured on the AS2.</div></footer>
+<script>
+'use strict';
+
+const themeButton = document.querySelector('#theme');
+const severity = document.querySelector('#severity');
+const area = document.querySelector('#area');
+const issueCards = [...document.querySelectorAll('.issue')];
+const issueCount = document.querySelector('#issue-count');
+const checklist = document.querySelector('#checklist');
+const checkboxes = [...checklist.querySelectorAll('input[type="checkbox"]')];
+const review = document.querySelector('#review');
+const nav = document.querySelector('.view-nav');
+
+function remember(key, value) {
+  try {
+    if (value === undefined) return JSON.parse(localStorage.getItem(key));
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // The controls still work in the current page if storage is unavailable.
+  }
+  return null;
+}
+
+function applyTheme(dark) {
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  themeButton.setAttribute('aria-pressed', String(dark));
+}
+applyTheme(remember('as2-review-dark') === true);
+themeButton.addEventListener('click', () => {
+  const dark = themeButton.getAttribute('aria-pressed') !== 'true';
+  applyTheme(dark);
+  remember('as2-review-dark', dark);
+});
+
+function setTab(tab, focus = false) {
+  const list = tab.closest('[role="tablist"]');
+  for (const other of list.querySelectorAll('[role="tab"]')) {
+    const active = other === tab;
+    other.setAttribute('aria-selected', String(active));
+    other.tabIndex = active ? 0 : -1;
+    document.getElementById(other.getAttribute('aria-controls')).hidden = !active;
+  }
+  if (focus) tab.focus({ preventScroll: true });
+}
+
+function syncTopTab(tab) {
+  if (tab.closest('.tablist') && review.getBoundingClientRect().top < nav.offsetHeight) {
+    review.scrollIntoView({ block: 'start' });
+  }
+}
+
+for (const list of document.querySelectorAll('[role="tablist"]')) {
+  const tabs = [...list.querySelectorAll('[role="tab"]')];
+  list.addEventListener('click', event => {
+    const tab = event.target.closest('[role="tab"]');
+    if (!tab) return;
+    if (tab.closest('.tablist')) updateViewFragment(tab);
+    setTab(tab);
+    syncTopTab(tab);
+  });
+  list.addEventListener('keydown', event => {
+    const current = tabs.indexOf(event.target);
+    if (current < 0) return;
+    let next;
+    if (event.key === 'Home') next = 0;
+    if (event.key === 'End') next = tabs.length - 1;
+    if (event.key === 'ArrowLeft') next = (current - 1 + tabs.length) % tabs.length;
+    if (event.key === 'ArrowRight') next = (current + 1) % tabs.length;
+    if (next === undefined) return;
+    event.preventDefault();
+    if (tabs[next].closest('.tablist')) updateViewFragment(tabs[next]);
+    setTab(tabs[next], true);
+    tabs[next].scrollIntoView({ block: 'nearest' });
+    syncTopTab(tabs[next]);
+  });
+}
+
+function updateViewFragment(tab) {
+  const target = '#' + tab.getAttribute('aria-controls');
+  if (location.hash && location.hash !== target) history.replaceState(null, '', target);
+}
+
+function filterIssues() {
+  let visible = 0;
+  for (const card of issueCards) {
+    card.hidden = Boolean(
+      (severity.value && card.dataset.severity !== severity.value) ||
+      (area.value && card.dataset.area !== area.value)
+    );
+    if (!card.hidden) visible++;
+  }
+  issueCount.textContent = visible === 0
+    ? 'No issues match these filters.'
+    : visible + ' of ' + issueCards.length + ' issues';
+}
+severity.addEventListener('change', filterIssues);
+area.addEventListener('change', filterIssues);
+
+function revealFragment() {
+  const destination = document.getElementById(location.hash.slice(1));
+  const panel = destination?.closest('.panel');
+  if (!panel) return;
+  setTab(document.getElementById(panel.getAttribute('aria-labelledby')));
+  const phase = destination.closest('.phase');
+  if (phase) setTab(document.getElementById(phase.getAttribute('aria-labelledby')));
+  if (destination.matches('details.entry')) {
+    if (destination.hidden) {
+      severity.value = '';
+      area.value = '';
+      filterIssues();
+    }
+    destination.open = true;
+  }
+  return destination;
+}
+
+for (const link of document.querySelectorAll('.cross-link')) {
+  link.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+    const destination = revealFragment();
+    destination?.querySelector('summary')?.focus({ preventScroll: true });
+    destination?.scrollIntoView({ block: 'start' });
+  });
+}
+window.addEventListener('hashchange', () => {
+  revealFragment()?.scrollIntoView({ block: 'start' });
+});
+if (location.hash) requestAnimationFrame(() => revealFragment()?.scrollIntoView({ block: 'start' }));
+
+function updateChecklistCount() {
+  const complete = checkboxes.filter(input => input.checked).length;
+  document.querySelector('#check-count').textContent =
+    complete + ' of ' + checkboxes.length + ' checks complete';
+}
+const saved = remember('as2-review-arrival');
+for (const input of checkboxes) {
+  input.checked = Array.isArray(saved) && saved.includes(input.name);
+}
+updateChecklistCount();
+checklist.addEventListener('change', () => {
+  remember('as2-review-arrival', checkboxes.filter(input => input.checked).map(input => input.name));
+  updateChecklistCount();
+});
+checklist.addEventListener('submit', event => event.preventDefault());
+
+let closedForPrint = [];
+window.addEventListener('beforeprint', () => {
+  closedForPrint = [...document.querySelectorAll('details.entry:not([open])')];
+  for (const entry of closedForPrint) entry.open = true;
+});
+window.addEventListener('afterprint', () => {
+  for (const entry of closedForPrint) entry.open = false;
+  closedForPrint = [];
+});
+
+</script>
+</body>
+</html>
