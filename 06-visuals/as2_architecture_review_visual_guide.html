@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AS2 Construction-Robot Architecture Review — Visual Guide</title>
+<style>
+:root{
+  --ink:#172235;--muted:#5c6b80;--line:#d9e1ec;--paper:#f4f7fb;--card:#fff;
+  --blue:#2463eb;--blue2:#eaf1ff;--teal:#0f8b83;--teal2:#e5f7f4;
+  --amber:#a96508;--amber2:#fff4df;--red:#b42335;--red2:#fff0f1;
+  --navy:#13233c;--shadow:0 12px 32px rgba(23,34,53,.08);
+}
+*{box-sizing:border-box} html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.58 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--blue)} .wrap{max-width:1180px;margin:auto;padding:28px 24px 70px}
+.hero{background:linear-gradient(125deg,#10233e,#1d4d82 65%,#167f83);color:#fff;border-radius:24px;padding:42px 42px 36px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;width:390px;height:390px;border:1px solid #ffffff25;border-radius:50%;right:-90px;top:-190px;box-shadow:0 0 0 35px #ffffff0c,0 0 0 75px #ffffff08}
+.eyebrow{text-transform:uppercase;letter-spacing:.16em;font-size:11px;font-weight:800;color:#b8d7ff}
+h1{font-size:clamp(30px,4vw,48px);line-height:1.08;margin:13px 0 14px;max-width:780px}
+.hero p{color:#dbe9fb;max-width:760px;margin:0;font-size:17px}
+.meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}.pill{border:1px solid #ffffff4a;border-radius:99px;padding:6px 11px;font-size:12px;color:#eef6ff}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 34px}
+nav a{background:#fff;border:1px solid var(--line);padding:8px 12px;border-radius:99px;text-decoration:none;font-size:12px;font-weight:700;color:#34445c}
+section{margin:38px 0;scroll-margin-top:18px}
+h2{font-size:26px;line-height:1.2;margin:0 0 8px;letter-spacing:-.02em}
+h3{font-size:17px;margin:0 0 7px}
+.lead{color:var(--muted);margin:0 0 20px;max-width:850px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 5px 18px rgba(23,34,53,.035)}
+.card + .card{margin-top:14px}
+.kicker{font-size:11px;text-transform:uppercase;letter-spacing:.13em;font-weight:800;color:var(--blue);margin-bottom:7px}
+.grid{display:grid;gap:16px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+svg{display:block;width:100%;height:auto}
+.diagram{background:linear-gradient(180deg,#fbfdff,#f3f7fc);border:1px solid var(--line);border-radius:15px;padding:12px;overflow:hidden}
+.caption{font-size:12px;color:var(--muted);margin:9px 2px 0}
+.node{fill:#fff;stroke:#aebdd0;stroke-width:1.5}.node-blue{fill:#eaf1ff;stroke:#8eafff}.node-teal{fill:#e5f7f4;stroke:#73c7bd}.node-amber{fill:#fff4df;stroke:#e4bd75}.node-red{fill:#fff0f1;stroke:#e49aa4}
+.svg-title{font:700 14px Inter,system-ui,sans-serif;fill:#172235}.svg-sub{font:11px Inter,system-ui,sans-serif;fill:#52637a}.svg-small{font:10px Inter,system-ui,sans-serif;fill:#52637a}.arrow{stroke:#65768e;stroke-width:2;fill:none;marker-end:url(#arr)}.dash{stroke-dasharray:5 5}
+.note{border-left:4px solid var(--blue);background:var(--blue2);padding:13px 15px;border-radius:8px;color:#20395f}
+.warn{border-left-color:var(--amber);background:var(--amber2);color:#69440c}
+.danger{border-left-color:var(--red);background:var(--red2);color:#76232e}
+ul{padding-left:20px;margin:8px 0}li{margin:5px 0}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#f2f6fb;color:#42536a;font-size:11px;text-transform:uppercase;letter-spacing:.07em}tr:last-child td{border-bottom:0}
+.tag{display:inline-block;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:800;background:#eef2f7;color:#40516a}
+.tag.blue{background:var(--blue2);color:#1f4eae}.tag.green{background:var(--teal2);color:#08665f}.tag.amber{background:var(--amber2);color:#885308}.tag.red{background:var(--red2);color:#a21f31}
+.issue{display:grid;grid-template-columns:46px 1fr;gap:14px;align-items:start}
+.num{width:42px;height:42px;border-radius:13px;background:var(--navy);color:white;display:grid;place-items:center;font-weight:800;font-size:17px}
+.issue p{margin:5px 0;color:var(--muted)}
+.small{font-size:12px;color:var(--muted)}
+.timeline{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.step{background:#fff;border:1px solid var(--line);border-radius:13px;padding:14px}
+.step b{display:block;font-size:13px}.step span{font-size:12px;color:var(--muted)}
+footer{border-top:1px solid var(--line);padding-top:20px;margin-top:48px;color:var(--muted);font-size:12px}
+@media(max-width:760px){.wrap{padding:14px 13px 45px}.hero{padding:30px 23px}.g2,.g3{grid-template-columns:1fr}.timeline{grid-template-columns:repeat(2,1fr)}.card{padding:17px}.issue{grid-template-columns:38px 1fr}.num{width:36px;height:36px}}
+@media print{body{background:#fff}.wrap{max-width:none;padding:0}.hero{border-radius:0;box-shadow:none;print-color-adjust:exact}.card{break-inside:avoid;box-shadow:none}nav{display:none}a{color:inherit;text-decoration:none}section{break-inside:auto}.diagram{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <div class="eyebrow">Visual engineering review guide</div>
+  <h1>Construction Robot<br>Architecture Review</h1>
+  <p>A visual walkthrough of the Unitree AS2 EDU Ultimate platform: sensing, localization, safety, mapping, hazard pins and the command center.</p>
+  <div class="meta"><span class="pill">Robot: Unitree AS2 EDU Ultimate</span><span class="pill">Focus: Position · Safety · Map integrity</span><span class="pill">Review guide · 2026</span></div>
+</header>
+
+<nav aria-label="Page sections">
+  <a href="#overview">System overview</a><a href="#hardware">Robot hardware</a><a href="#localization">Localization</a><a href="#safety">Safety</a><a href="#pins">Hazard pins</a><a href="#issues">Nine issues</a><a href="#review">Review plan</a>
+</nav>
+
+<section id="overview">
+  <div class="kicker">01 · Big picture</div><h2>How the whole system fits together</h2>
+  <p class="lead">The robot senses the construction site, estimates its position, checks that position and its planned motion, then reports observations to the site team. Core safety and navigation must continue when the internet is unavailable.</p>
+  <div class="card">
+    <div class="diagram">
+      <svg viewBox="0 0 1000 510" role="img" aria-label="Architecture diagram from robot sensors to command center">
+      <defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#65768e" stroke-width="1.3"/></marker></defs>
+      <rect x="20" y="22" width="960" height="465" rx="18" fill="#f8fbff" stroke="#d9e1ec"/>
+      <text x="42" y="52" class="svg-title">CONSTRUCTION SITE · LOCAL OPERATION</text>
+      <rect x="45" y="82" width="270" height="350" rx="15" class="node"/>
+      <text x="65" y="110" class="svg-title">AS2 ROBOT</text>
+      <rect x="65" y="130" width="230" height="78" rx="10" class="node-blue"/>
+      <text x="180" y="158" text-anchor="middle" class="svg-title">Sensors</text><text x="180" y="180" text-anchor="middle" class="svg-sub">Mid-360 · head LiDAR · cameras · IMU</text>
+      <path d="M180 208 V231" class="arrow"/>
+      <rect x="65" y="235" width="230" height="76" rx="10" class="node-blue"/>
+      <text x="180" y="263" text-anchor="middle" class="svg-title">PC2 · Jetson Orin NX</text><text x="180" y="284" text-anchor="middle" class="svg-sub">ROS 2 · localization · Nav2 · detector</text>
+      <path d="M180 311 V334" class="arrow"/>
+      <rect x="65" y="338" width="230" height="70" rx="10" class="node-teal"/>
+      <text x="180" y="365" text-anchor="middle" class="svg-title">Safety guard</text><text x="180" y="386" text-anchor="middle" class="svg-sub">Limit speed · stop · never command motion</text>
+      <rect x="360" y="122" width="245" height="120" rx="13" class="node-amber"/>
+      <text x="482" y="151" text-anchor="middle" class="svg-title">Site server</text><text x="482" y="174" text-anchor="middle" class="svg-sub">Local services · mission coordination</text><text x="482" y="194" text-anchor="middle" class="svg-sub">Offline operation · Wi-Fi / 4G gateway</text><text x="482" y="218" text-anchor="middle" class="svg-small">LoRa: thin status / stop channel</text>
+      <path d="M315 273 H340 V183 H360" class="arrow"/>
+      <path d="M605 182 H670" class="arrow"/>
+      <rect x="675" y="122" width="270" height="120" rx="13" class="node-blue"/>
+      <text x="810" y="151" text-anchor="middle" class="svg-title">Cloud services</text><text x="810" y="175" text-anchor="middle" class="svg-sub">Fleet overview · storage · remote support</text><text x="810" y="198" text-anchor="middle" class="svg-sub">Not required for local safety or patrol</text>
+      <path d="M810 242 V292" class="arrow"/>
+      <rect x="675" y="297" width="270" height="112" rx="13" class="node-teal"/>
+      <text x="810" y="327" text-anchor="middle" class="svg-title">Web command center</text><text x="810" y="351" text-anchor="middle" class="svg-sub">Construction drawing · robot location</text><text x="810" y="373" text-anchor="middle" class="svg-sub">Hazard pins · zones · review queue</text>
+      <path d="M482 242 V365 H645 V353 H675" class="arrow dash"/>
+      <text x="505" y="386" class="svg-small">Local link / sync</text>
+      <rect x="355" y="292" width="250" height="92" rx="12" fill="#fff" stroke="#d9e1ec"/>
+      <text x="480" y="321" text-anchor="middle" class="svg-title">PC1 · Unitree controller</text><text x="480" y="344" text-anchor="middle" class="svg-sub">Balance · gait · steps · recovery</text><text x="480" y="364" text-anchor="middle" class="svg-small">Vendor-controlled body layer</text>
+      <path d="M295 373 H355" class="arrow"/>
+      <text x="42" y="463" class="svg-small">Design principle: PC2 requests motion; the safety guard may restrict or stop it. PC1 owns the robot's body control.</text>
+      </svg>
+    </div>
+    <p class="caption">Conceptual architecture based on the guide. Exact interfaces, command-loss timing and the LoRa stop path still require verification.</p>
+  </div>
+  <div class="grid g3" style="margin-top:16px">
+    <div class="card"><span class="tag blue">Robot</span><h3>Sense and move</h3><p class="small">Collect sensor data, estimate pose, plan a route and execute body commands.</p></div>
+    <div class="card"><span class="tag amber">Site</span><h3>Stay operational</h3><p class="small">Coordinate locally, preserve keep-out rules and operate without internet.</p></div>
+    <div class="card"><span class="tag green">Command center</span><h3>Review findings</h3><p class="small">Show robot position, map context, hazard pins and operator decisions.</p></div>
+  </div>
+</section>
+
+<section id="hardware">
+  <div class="kicker">02 · Robot platform</div><h2>Two computers, two responsibilities</h2>
+  <p class="lead">The key boundary is between the vendor's body controller and the project's autonomy computer. Keep the body-control interface explicit and test what happens when commands or communications stop.</p>
+  <div class="card">
+    <div class="diagram">
+      <svg viewBox="0 0 960 380" role="img" aria-label="AS2 hardware and computing blocks">
+      <defs><marker id="arr2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#65768e" stroke-width="1.3"/></marker></defs>
+      <rect x="22" y="22" width="916" height="336" rx="16" fill="#f8fbff" stroke="#d9e1ec"/>
+      <rect x="48" y="68" width="250" height="245" rx="14" class="node-blue"/>
+      <text x="173" y="99" text-anchor="middle" class="svg-title">PC2 · Project computer</text><text x="173" y="121" text-anchor="middle" class="svg-sub">Jetson Orin NX · 16 GB</text>
+      <rect x="72" y="146" width="202" height="42" rx="8" class="node"/><text x="173" y="172" text-anchor="middle" class="svg-title">ROS 2 Humble · Nav2</text>
+      <rect x="72" y="199" width="202" height="42" rx="8" class="node"/><text x="173" y="225" text-anchor="middle" class="svg-title">Localization · perception</text>
+      <rect x="72" y="252" width="202" height="42" rx="8" class="node-teal"/><text x="173" y="278" text-anchor="middle" class="svg-title">Safety guard · mission</text>
+      <rect x="660" y="68" width="250" height="245" rx="14" class="node-amber"/>
+      <text x="785" y="99" text-anchor="middle" class="svg-title">PC1 · Unitree computer</text><text x="785" y="121" text-anchor="middle" class="svg-sub">Vendor system · sealed</text>
+      <rect x="684" y="153" width="202" height="46" rx="8" class="node"/><text x="785" y="181" text-anchor="middle" class="svg-title">Balance · gait · legs</text>
+      <rect x="684" y="211" width="202" height="46" rx="8" class="node"/><text x="785" y="239" text-anchor="middle" class="svg-title">Body sensors · services</text>
+      <path d="M298 190 H660" stroke="#2463eb" stroke-width="3" fill="none" marker-end="url(#arr2)"/>
+      <text x="479" y="176" text-anchor="middle" class="svg-title">Motion command interface</text><text x="479" y="211" text-anchor="middle" class="svg-sub">Commands must be bounded, monitored and time-limited</text>
+      <rect x="345" y="255" width="270" height="58" rx="10" class="node-red"/>
+      <text x="480" y="279" text-anchor="middle" class="svg-title">Command timeout / brake behavior</text><text x="480" y="298" text-anchor="middle" class="svg-small">Measure exact stop latency on arrival</text>
+      <path d="M615 284 H660 V257" stroke="#b42335" stroke-width="2" fill="none" stroke-dasharray="5 4"/>
+      <text x="480" y="345" text-anchor="middle" class="svg-small">Sensor connections to PC2: Mid-360 + three assumed depth cameras; head LiDAR access is an open check.</text>
+      </svg>
+    </div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h3>PC1 · Vendor responsibility</h3><ul><li>Balance and gait generation</li><li>Stepping, stairs and get-up behavior</li><li>Vendor services and body-level interfaces</li><li>Brake behavior if commands stop: <b>unknown timing</b></li></ul></div>
+    <div class="card"><h3>PC2 · Project responsibility</h3><ul><li>ROS 2, Nav2 and route following</li><li>LiDAR localization and mapping</li><li>Obstacle handling and camera detector</li><li>Keep-out zones and independent safety guard</li></ul></div>
+  </div>
+  <div class="note warn" style="margin-top:14px"><b>Arrival verification:</b> confirm exact sensor models, head-LiDAR data access, vendor anti-collision behavior, PC1 command timeout, cloud connectivity controls and the real braking response.</div>
+</section>
+
+<section id="localization">
+  <div class="kicker">03 · Position estimation</div><h2>How the robot knows where it is</h2>
+  <p class="lead">Odometry estimates motion from one moment to the next. Map localization corrects accumulated drift by comparing current sensor observations with a previously built map. Neither output should be trusted without independent consistency checks.</p>
+  <div class="card">
+    <div class="diagram">
+      <svg viewBox="0 0 1000 440" role="img" aria-label="Localization data flow">
+      <defs><marker id="arr3" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#65768e" stroke-width="1.3"/></marker></defs>
+      <rect x="25" y="20" width="950" height="400" rx="16" fill="#f8fbff" stroke="#d9e1ec"/>
+      <rect x="50" y="70" width="190" height="92" rx="12" class="node-blue"/><text x="145" y="101" text-anchor="middle" class="svg-title">LiDAR scans</text><text x="145" y="125" text-anchor="middle" class="svg-sub">Mid-360 point cloud</text><text x="145" y="145" text-anchor="middle" class="svg-small">10 Hz target input</text>
+      <rect x="50" y="245" width="190" height="92" rx="12" class="node-blue"/><text x="145" y="276" text-anchor="middle" class="svg-title">IMU / leg motion</text><text x="145" y="300" text-anchor="middle" class="svg-sub">Angular rate · acceleration</text><text x="145" y="320" text-anchor="middle" class="svg-small">Slip and motion clues</text>
+      <rect x="305" y="142" width="190" height="116" rx="12" class="node-blue"/><text x="400" y="177" text-anchor="middle" class="svg-title">RKO-LIO</text><text x="400" y="201" text-anchor="middle" class="svg-sub">Fast local odometry</text><text x="400" y="224" text-anchor="middle" class="svg-small">Relative motion estimate</text>
+      <rect x="555" y="70" width="190" height="92" rx="12" class="node-amber"/><text x="650" y="101" text-anchor="middle" class="svg-title">Prior navigation map</text><text x="650" y="125" text-anchor="middle" class="svg-sub">Robot's per-floor map</text><text x="650" y="145" text-anchor="middle" class="svg-small">Versioned reference</text>
+      <rect x="555" y="245" width="190" height="92" rx="12" class="node-blue"/><text x="650" y="276" text-anchor="middle" class="svg-title">Map localizer</text><text x="650" y="300" text-anchor="middle" class="svg-sub">Scan-to-map correction</text><text x="650" y="320" text-anchor="middle" class="svg-small">lidar_localization_ros2</text>
+      <rect x="805" y="142" width="145" height="116" rx="12" class="node-teal"/><text x="877" y="176" text-anchor="middle" class="svg-title">Pose estimate</text><text x="877" y="200" text-anchor="middle" class="svg-sub">Position + heading</text><text x="877" y="222" text-anchor="middle" class="svg-small">Covariance · quality</text><text x="877" y="241" text-anchor="middle" class="svg-small">Map version</text>
+      <path d="M240 116 H305" stroke="#65768e" stroke-width="2" fill="none" marker-end="url(#arr3)"/><path d="M240 291 H270 V230 H305" stroke="#65768e" stroke-width="2" fill="none" marker-end="url(#arr3)"/>
+      <path d="M495 200 H525 V291 H555" stroke="#65768e" stroke-width="2" fill="none" marker-end="url(#arr3)"/>
+      <path d="M745 116 H775 V160 H805" stroke="#65768e" stroke-width="2" fill="none" marker-end="url(#arr3)"/><path d="M745 291 H775 V240 H805" stroke="#65768e" stroke-width="2" fill="none" marker-end="url(#arr3)"/>
+      <text x="500" y="385" text-anchor="middle" class="svg-small">Independent checks: marker consistency · scan/map fit · LiDAR-vs-leg divergence · motion plausibility</text>
+      </svg>
+    </div>
+    <p class="caption">Conceptual data flow. The precise fusion method, update rates, covariance behavior and rejection logic must be measured and specified.</p>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h3>Relative motion: odometry</h3><p class="small">Answers: “How did I move since the last estimate?” It is fast, but errors accumulate.</p><span class="tag blue">Drift accumulates</span></div>
+    <div class="card"><h3>Absolute correction: map matching</h3><p class="small">Answers: “Where does this scan fit on the known map?” It can correct drift, but can also match the wrong repeated structure.</p><span class="tag amber">Wrong matches are possible</span></div>
+  </div>
+  <div class="note" style="margin-top:14px"><b>Important distinction:</b> a localizer's own quality score is not an independent safety check. The guard needs separate evidence that can disagree with the localizer.</div>
+</section>
+
+<section id="safety">
+  <div class="kicker">04 · Safety supervisor</div><h2>Position confidence drives speed and stopping</h2>
+  <p class="lead">The safety guard does not choose a route or make the robot move. It checks the proposed motion and can permit it, reduce its speed or stop it.</p>
+  <div class="card">
+    <div class="diagram">
+      <svg viewBox="0 0 950 350" role="img" aria-label="Three state safety decision">
+      <defs><marker id="arr4" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#65768e" stroke-width="1.3"/></marker></defs>
+      <rect x="20" y="18" width="910" height="310" rx="16" fill="#f8fbff" stroke="#d9e1ec"/>
+      <rect x="45" y="105" width="190" height="112" rx="12" class="node-blue"/><text x="140" y="139" text-anchor="middle" class="svg-title">Safety inputs</text><text x="140" y="163" text-anchor="middle" class="svg-sub">Pose uncertainty</text><text x="140" y="183" text-anchor="middle" class="svg-sub">Sensor freshness · zones</text><text x="140" y="202" text-anchor="middle" class="svg-sub">Independent checks</text>
+      <path d="M235 161 H300" class="arrow"/>
+      <path d="M390 83 L485 161 L390 239 L295 161 Z" fill="#fff" stroke="#9aaabd" stroke-width="1.5"/>
+      <text x="390" y="151" text-anchor="middle" class="svg-title">State</text><text x="390" y="172" text-anchor="middle" class="svg-title">assessment</text><text x="390" y="193" text-anchor="middle" class="svg-small">OK / degraded / lost</text>
+      <path d="M485 161 H545 V75 H610" stroke="#16835c" stroke-width="2" fill="none" marker-end="url(#arr4)"/>
+      <path d="M485 161 H610" stroke="#b17a19" stroke-width="2" fill="none" marker-end="url(#arr4)"/>
+      <path d="M485 161 H545 V250 H610" stroke="#b42335" stroke-width="2" fill="none" marker-end="url(#arr4)"/>
+      <rect x="615" y="42" width="270" height="67" rx="11" class="node-teal"/><text x="750" y="69" text-anchor="middle" class="svg-title">OK · normal bounded speed</text><text x="750" y="91" text-anchor="middle" class="svg-sub">All required checks healthy</text>
+      <rect x="615" y="128" width="270" height="67" rx="11" class="node-amber"/><text x="750" y="155" text-anchor="middle" class="svg-title">DEGRADED · slow down</text><text x="750" y="177" text-anchor="middle" class="svg-sub">Increase margin · attempt recovery</text>
+      <rect x="615" y="216" width="270" height="67" rx="11" class="node-red"/><text x="750" y="243" text-anchor="middle" class="svg-title">LOST · stop</text><text x="750" y="265" text-anchor="middle" class="svg-sub">Hold safe state · request assistance</text>
+      </svg>
+    </div>
+  </div>
+  <div class="grid g3" style="margin-top:15px">
+    <div class="card"><span class="tag green">OK</span><h3>Normal operation</h3><p class="small">Position checks agree, sensors are fresh, and the route remains clear of protected boundaries.</p></div>
+    <div class="card"><span class="tag amber">DEGRADED</span><h3>Restricted operation</h3><p class="small">Reduce speed, enlarge the safety margin and attempt bounded recovery only if the area is safe.</p></div>
+    <div class="card"><span class="tag red">LOST</span><h3>Safe stop</h3><p class="small">Stop motion, preserve the fault context and require a defined recovery authorization.</p></div>
+  </div>
+  <h3 style="margin-top:22px">What should contribute to the safety margin?</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 900 180" role="img" aria-label="Safety margin components">
+      <rect x="12" y="24" width="876" height="130" rx="14" fill="#f8fbff" stroke="#d9e1ec"/>
+      <g>
+      <rect x="30" y="54" width="145" height="70" rx="9" class="node-blue"/><text x="102" y="82" text-anchor="middle" class="svg-title">Pose error</text><text x="102" y="103" text-anchor="middle" class="svg-small">Covariance / drift</text>
+      <text x="190" y="95" class="svg-title">+</text>
+      <rect x="220" y="54" width="145" height="70" rx="9" class="node-amber"/><text x="292" y="82" text-anchor="middle" class="svg-title">Stopping distance</text><text x="292" y="103" text-anchor="middle" class="svg-small">Speed / surface / slope</text>
+      <text x="380" y="95" class="svg-title">+</text>
+      <rect x="410" y="54" width="145" height="70" rx="9" class="node-amber"/><text x="482" y="82" text-anchor="middle" class="svg-title">Detection limits</text><text x="482" y="103" text-anchor="middle" class="svg-small">Missed / late obstacles</text>
+      <text x="570" y="95" class="svg-title">+</text>
+      <rect x="600" y="54" width="145" height="70" rx="9" class="node-blue"/><text x="672" y="82" text-anchor="middle" class="svg-title">Body envelope</text><text x="672" y="103" text-anchor="middle" class="svg-small">Pitch / roll / swing</text>
+      <path d="M755 89 H790" class="arrow"/>
+      <rect x="795" y="54" width="78" height="70" rx="9" class="node-teal"/><text x="834" y="82" text-anchor="middle" class="svg-title">Total</text><text x="834" y="103" text-anchor="middle" class="svg-small">margin</text>
+      </g>
+    </svg>
+  </div>
+  <p class="caption">This is a design decomposition, not a validated equation. Do not assume the components can simply be added without defining probability, correlation, geometry and worst-case behavior.</p>
+</section>
+
+<section id="pins">
+  <div class="kicker">05 · Camera-to-map pipeline</div><h2>How a camera finding becomes the right drawing pin</h2>
+  <p class="lead">A detection must be tied to the robot's pose at the exact image-capture time—not the time the detector finishes processing the frame.</p>
+  <div class="card">
+    <div class="diagram">
+      <svg viewBox="0 0 1000 300" role="img" aria-label="Camera finding transformed into site map coordinates">
+      <defs><marker id="arr5" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6" fill="none" stroke="#65768e" stroke-width="1.3"/></marker></defs>
+      <rect x="20" y="18" width="960" height="264" rx="16" fill="#f8fbff" stroke="#d9e1ec"/>
+      <g>
+      <rect x="38" y="86" width="150" height="90" rx="10" class="node-blue"/><text x="113" y="119" text-anchor="middle" class="svg-title">Image frame</text><text x="113" y="142" text-anchor="middle" class="svg-sub">Capture timestamp</text><text x="113" y="160" text-anchor="middle" class="svg-small">Camera ID</text>
+      <path d="M188 131 H220" class="arrow"/>
+      <rect x="225" y="86" width="150" height="90" rx="10" class="node-blue"/><text x="300" y="119" text-anchor="middle" class="svg-title">Detector</text><text x="300" y="142" text-anchor="middle" class="svg-sub">Hazard class</text><text x="300" y="160" text-anchor="middle" class="svg-small">Image coordinates</text>
+      <path d="M375 131 H407" class="arrow"/>
+      <rect x="412" y="86" width="165" height="90" rx="10" class="node-amber"/><text x="494" y="119" text-anchor="middle" class="svg-title">Pose at capture</text><text x="494" y="142" text-anchor="middle" class="svg-sub">Interpolate by time</text><text x="494" y="160" text-anchor="middle" class="svg-small">Pose + uncertainty</text>
+      <path d="M577 131 H609" class="arrow"/>
+      <rect x="614" y="86" width="165" height="90" rx="10" class="node-blue"/><text x="696" y="119" text-anchor="middle" class="svg-title">3D transform</text><text x="696" y="142" text-anchor="middle" class="svg-sub">Camera → robot → site</text><text x="696" y="160" text-anchor="middle" class="svg-small">Calibration version</text>
+      <path d="M779 131 H811" class="arrow"/>
+      <rect x="816" y="86" width="145" height="90" rx="10" class="node-teal"/><text x="888" y="119" text-anchor="middle" class="svg-title">Map pin</text><text x="888" y="142" text-anchor="middle" class="svg-sub">Site coordinates</text><text x="888" y="160" text-anchor="middle" class="svg-small">Error ellipse / source</text>
+      <text x="500" y="231" text-anchor="middle" class="svg-small">Preserve: capture time · sensor clock status · pose/map version · camera calibration version · range source · uncertainty</text>
+      </g>
+      </svg>
+    </div>
+  </div>
+  <div class="note warn" style="margin-top:14px"><b>Common failure:</b> using the robot's current pose after video compression and detector delay. While the robot is walking, the camera has moved. The pin can be displaced even when the detector correctly identifies the hazard.</div>
+  <h3 style="margin-top:20px">Coordinate-frame chain</h3>
+  <div class="diagram">
+    <svg viewBox="0 0 900 145" role="img" aria-label="Coordinate transform chain">
+      <rect x="20" y="30" width="160" height="70" rx="10" class="node-blue"/><text x="100" y="58" text-anchor="middle" class="svg-title">Camera frame</text><text x="100" y="80" text-anchor="middle" class="svg-small">Point / ray</text>
+      <path d="M180 65 H245" class="arrow"/>
+      <rect x="250" y="30" width="160" height="70" rx="10" class="node-blue"/><text x="330" y="58" text-anchor="middle" class="svg-title">Robot frame</text><text x="330" y="80" text-anchor="middle" class="svg-small">Extrinsic calibration</text>
+      <path d="M410 65 H475" class="arrow"/>
+      <rect x="480" y="30" width="160" height="70" rx="10" class="node-amber"/><text x="560" y="58" text-anchor="middle" class="svg-title">Map frame</text><text x="560" y="80" text-anchor="middle" class="svg-small">Timestamped robot pose</text>
+      <path d="M640 65 H705" class="arrow"/>
+      <rect x="710" y="30" width="170" height="70" rx="10" class="node-teal"/><text x="795" y="58" text-anchor="middle" class="svg-title">Site / drawing frame</text><text x="795" y="80" text-anchor="middle" class="svg-small">Survey alignment</text>
+    </svg>
+  </div>
+</section>
+
+<section id="issues">
+  <div class="kicker">06 · Review checklist</div><h2>The nine issues, grouped by engineering decision</h2>
+  <p class="lead">For each issue, the review should state whether today's design is clear or broken, describe the failure mechanism, recommend a change, estimate operating burden and name the test that proves it.</p>
+  <div class="card">
+    <div class="issue"><div class="num">01</div><div><h3>Catch a confident but wrong position</h3><p>Independent checks, not just the localizer's own quality score, must detect pose errors.</p><ul><li>Combine marker consistency, scan-to-map fit, LiDAR/leg divergence and motion plausibility.</li><li>Define OK / degraded / lost states and how each reaches the safety guard.</li><li>Measure thresholds using recorded data and field trials; do not guess them.</li></ul><span class="tag red">High safety consequence</span></div></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+    <div class="issue"><div class="num">02</div><div><h3>Choose the live localizer and prior map</h3><p>Challenge the provisional RKO-LIO plus map-localizer split and the proposed FAST-LIO2 bake-off.</p><ul><li>Test repeated corridors, featureless walls, dust, moving machinery and foot slip.</li><li>Check both sudden pose jumps and slow drift that never crosses the jump threshold.</li><li>Measure map alignment, CPU/GPU load, latency, recovery and failure detection.</li></ul><span class="tag red">Foundational decision</span></div></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+    <div class="issue"><div class="num">03</div><div><h3>Size the safety margin around zones</h3><p>Challenge “fixed buffer + 2 × uncertainty” as the complete margin model.</p><ul><li>Add measured stopping distance, missed/late detection, body pitch/roll and terrain effects.</li><li>Test the full robot outline, not only its center point.</li><li>Measure false stops in narrow corridors as well as zero zone incursions.</li></ul><span class="tag red">High safety consequence</span></div></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+    <div class="issue"><div class="num">04</div><div><h3>Confirm position at power-on</h3><p>A plausible scan match and saved map can still produce a confidently wrong start pose.</p><ul><li>Require agreement from surveyed dock marker, map match and independent motion/sensor checks.</li><li>Define what motion is permitted before localization is confirmed.</li><li>Test wrong-floor, moved-marker and stale-map scenarios.</li></ul></div></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+    <div class="issue"><div class="num">05</div><div><h3>Maintain landmarks on a changing floor</h3><p>Use surveyed markers, declared structure and robot-discovered features as an anchored network.</p><ul><li>Place markers by islands/corridors and a quantified drift budget—not arbitrary spacing.</li><li>Quarantine moved markers and keep check markers out of the localization solution.</li><li>Specify surveyor deliverables, coverage reporting and remap triggers.</li></ul></div></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+    <div class="issue"><div class="num">06</div><div><h3>Place a pin from a walking body</h3><p>Use the robot pose at image capture time, with calibrated sensor transforms.</p><ul><li>Specify sensor clock synchronization and interpolation limits.</li><li>Version camera mounting calibration and map alignment.</li><li>Propagate range, pose, pitch/roll and detection uncertainty into the pin.</li></ul><span class="tag amber">High data-integrity consequence</span></div></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+    <div class="issue"><div class="num">07</div><div><h3>Merge repeat sightings and track moving things</h3><p>Prevent duplicate pins without merging two nearby hazards into one.</p><ul><li>Challenge each M1–M6 merge rule with close, overlapping and changing hazards.</li><li>Track registered machines as moving entities, not static hazards.</li><li>When drawing alignment changes, re-project with provenance and assisted review.</li></ul><span class="tag amber">Operability consequence</span></div></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+    <div class="issue"><div class="num">08</div><div><h3>Trust the vendor robot body and services</h3><p>Verify the AS2 network boundary, vendor services and command interfaces before connecting it to site systems.</p><ul><li>Inventory services, ports, credentials, update paths and cloud dependencies.</li><li>Test isolation, least privilege, command authentication and safe behavior during network loss.</li><li>Confirm whether vendor cloud access can be disabled or constrained.</li></ul></div></div>
+    <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+    <div class="issue"><div class="num">09</div><div><h3>Prove localization before robot delivery</h3><p>Extend replay beyond perception and merge logic to the full localization and safety chain.</p><ul><li>Use public legged-robot datasets, synthetic scans from floor models and recorded sensor sequences.</li><li>Inject slip, dropped scans, time offsets, map changes, false matches and sensor staleness.</li><li>Measure detection latency, false alarms per patrol hour and missed unsafe states.</li></ul><span class="tag green">Can start before delivery</span></div></div>
+  </div>
+</section>
+
+<section id="review">
+  <div class="kicker">07 · How to deliver the review</div><h2>What a strong review should contain</h2>
+  <p class="lead">The most valuable contribution is not a list of theoretical risks. It is evidence from comparable field problems: what happened, why it happened, what was changed and what became standard practice afterward.</p>
+  <div class="card">
+    <div class="timeline">
+      <div class="step"><b>Sun · Nov 1</b><span>Guide and source excerpts received; milestones funded.</span></div>
+      <div class="step"><b>Mon · Nov 2</b><span>Review week begins.</span></div>
+      <div class="step"><b>Tue · Nov 3</b><span>One batch of written questions; answers due within one working day.</span></div>
+      <div class="step"><b>Fri · Nov 6</b><span>Written review · milestone 1.</span></div>
+    </div>
+    <div class="step" style="margin-top:10px"><b>By Wed · Nov 11</b><span>Follow-up call or written answers · milestone 2.</span></div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h3>For every guarantee / invariant</h3><ul><li><b>Clear</b> or <b>broken</b></li><li>Exact failure mechanism</li><li>Recommended design change</li><li>Rank by consequence and cost to fix later</li></ul></div>
+    <div class="card"><h3>For every issue</h3><ul><li>Operating burden: who, how often, how many minutes/stops</li><li>Proof test: simulation, replay, bench or field</li><li>Assumptions and “if X, then Y” conditions</li><li>Comparable real-world resolution, if known</li></ul></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>Five questions for the follow-up</h3>
+    <ol>
+      <li><b>Safety pre-mortem:</b> How could a person be hurt in month three, and where should the chain have been stopped?</li>
+      <li><b>Operability pre-mortem:</b> Why might the site team abandon the robot as too troublesome?</li>
+      <li><b>Resolved problems:</b> Which three field problems changed your design, and what did you change?</li>
+      <li><b>First week:</b> What five tests should happen first when the AS2 arrives?</li>
+      <li><b>Starting values:</b> Which timings, thresholds and rates can be reused, and under what conditions?</li>
+    </ol>
+  </div>
+  <div class="note danger" style="margin-top:16px"><b>Do not treat provisional values as validated safety limits.</b> The proposed 0.3 m / 5° / five-scan jump check, 0.5 m zone buffer and 2 × uncertainty margin are starting hypotheses in the guide—not proven safe settings.</div>
+</section>
+
+<section>
+  <div class="kicker">08 · Quick glossary</div><h2>Terms to keep straight</h2>
+  <div class="card">
+    <table><thead><tr><th>Term</th><th>Plain-language meaning</th></tr></thead><tbody>
+      <tr><td><b>Localization</b></td><td>Estimating the robot's position and orientation in a known coordinate frame.</td></tr>
+      <tr><td><b>Odometry</b></td><td>Estimating movement since a previous time; errors accumulate over time.</td></tr>
+      <tr><td><b>SLAM</b></td><td>Simultaneous localization and mapping: estimating motion while building a map.</td></tr>
+      <tr><td><b>LiDAR</b></td><td>Laser-based range sensor that measures distances to surrounding surfaces.</td></tr>
+      <tr><td><b>IMU</b></td><td>Inertial measurement unit; typically accelerometers and gyroscopes.</td></tr>
+      <tr><td><b>Point cloud</b></td><td>A collection of 3D measured points representing nearby surfaces.</td></tr>
+      <tr><td><b>AprilTag</b></td><td>A visual fiducial marker used for identification and pose-related measurements.</td></tr>
+      <tr><td><b>TF / transform</b></td><td>A mathematical relationship between coordinate frames, such as camera-to-robot.</td></tr>
+      <tr><td><b>Covariance</b></td><td>A mathematical description of estimated uncertainty, including direction and correlation.</td></tr>
+      <tr><td><b>Nav2</b></td><td>ROS 2 navigation framework for planning and following routes.</td></tr>
+      <tr><td><b>Keep-out zone</b></td><td>A site area the robot is prohibited from entering.</td></tr>
+      <tr><td><b>Site frame</b></td><td>The construction drawing coordinate system tied to surveyed control points.</td></tr>
+    </tbody></table>
+  </div>
+</section>
+
+<footer>
+  <b>Review note:</b> This visual guide reorganizes the supplied architecture-review text for easier study. It is not a validation report, safety case or substitute for the referenced source documents. All unknowns and provisional decisions remain open for evidence-based review.
+  <br><br>Tip: Use your browser's Print command and choose “Save as PDF” to create a printable copy.
+</footer>
+</div>
+</body>
+</html>

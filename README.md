@@ -17,4 +17,4 @@ The folders are grouped by type of work.
 2. `05-robot-analysis/02-ISSUES.md` → `03-SOLUTIONS.md`: issue IDs ISS-xx map to SOL-xx.
 3. `03-architecture-review/Written-review.html`: the full review as delivered.
 
-> **Repository note:** only `05-robot-analysis/` and this README are published. The client documents, deliverables and archives stay local and are excluded by `.gitignore`.
+> **Repository note:** only `05-robot-analysis/`, `06-visuals/` and this README are published. The client documents, deliverables and archives stay local and are excluded by `.gitignore`.
